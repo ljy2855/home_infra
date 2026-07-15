@@ -41,10 +41,30 @@ spec:
         volumeMounts:
         - name: grafana-data
           mountPath: /var/lib/grafana
+        - name: grafana-datasources
+          mountPath: /etc/grafana/provisioning/datasources
+        - name: grafana-dashboard-provider
+          mountPath: /etc/grafana/provisioning/dashboards
+        - name: grafana-dashboard-nodes
+          mountPath: /var/lib/grafana/dashboards/nodes
+        - name: grafana-dashboard-containers
+          mountPath: /var/lib/grafana/dashboards/containers
       volumes:
       - name: grafana-data
         persistentVolumeClaim:
           claimName: grafana-data
+      - name: grafana-datasources
+        configMap:
+          name: grafana-datasources
+      - name: grafana-dashboard-provider
+        configMap:
+          name: grafana-dashboard-provider
+      - name: grafana-dashboard-nodes
+        configMap:
+          name: grafana-dashboard-nodes
+      - name: grafana-dashboard-containers
+        configMap:
+          name: grafana-dashboard-containers
 ---
 apiVersion: v1
 kind: Service

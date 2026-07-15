@@ -1,0 +1,77 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kiwoom-mcp-mock
+  namespace: tools
+  labels:
+    app: kiwoom-mcp-mock
+spec:
+  replicas: 1
+  revisionHistoryLimit: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: kiwoom-mcp-mock
+  template:
+    metadata:
+      labels:
+        app: kiwoom-mcp-mock
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: soyo
+      imagePullSecrets:
+        - name: harbor-pull-secret
+      containers:
+        - name: kiwoom-mcp
+          image: harbor.home.internal/library/kiwoom-mcp:live-amd64
+          imagePullPolicy: Always
+          envFrom:
+            - secretRef:
+                name: kiwoom-mcp-mock-env
+          env:
+            - name: KIWOOM_HTTP_HOST
+              value: "0.0.0.0"
+            - name: KIWOOM_HTTP_PORT
+              value: "8000"
+            - name: KIWOOM_BACKGROUND_AUTO_START
+              value: "true"
+            - name: KIWOOM_BACKGROUND_EXECUTE_ORDERS
+              value: "true"
+            - name: KIWOOM_BACKGROUND_CONFIRM_LIVE_TRADING
+              value: "false"
+          ports:
+            - name: http
+              containerPort: 8000
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kiwoom-mcp-mock
+  namespace: tools
+  labels:
+    app: kiwoom-mcp-mock
+spec:
+  selector:
+    app: kiwoom-mcp-mock
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

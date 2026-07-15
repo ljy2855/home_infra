@@ -1,0 +1,277 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-containers
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+data:
+  containers.json: |
+    {
+      "annotations": {"list": []},
+      "editable": true,
+      "fiscalYearStartMonth": 0,
+      "graphTooltip": 1,
+      "id": null,
+      "uid": "home-infra-containers",
+      "title": "Home Infra - Containers Overview",
+      "tags": ["home-infra", "containers", "cadvisor"],
+      "timezone": "browser",
+      "schemaVersion": 38,
+      "version": 1,
+      "refresh": "30s",
+      "time": {"from": "now-1h", "to": "now"},
+      "templating": {
+        "list": [
+          {
+            "name": "node",
+            "label": "Node",
+            "type": "query",
+            "datasource": {"type": "prometheus", "uid": "prometheus"},
+            "query": "label_values(machine_cpu_cores, node)",
+            "refresh": 2,
+            "includeAll": true,
+            "multi": true,
+            "current": {"selected": true, "text": "All", "value": "$__all"}
+          },
+          {
+            "name": "namespace",
+            "label": "Namespace",
+            "type": "query",
+            "datasource": {"type": "prometheus", "uid": "prometheus"},
+            "query": "label_values(container_cpu_usage_seconds_total{namespace!=\"\"}, namespace)",
+            "refresh": 2,
+            "includeAll": true,
+            "multi": true,
+            "current": {"selected": true, "text": "All", "value": "$__all"}
+          },
+          {
+            "name": "pod",
+            "label": "Pod",
+            "type": "query",
+            "datasource": {"type": "prometheus", "uid": "prometheus"},
+            "query": "label_values(container_cpu_usage_seconds_total{namespace=~\"$namespace\", pod!=\"\"}, pod)",
+            "refresh": 2,
+            "includeAll": true,
+            "multi": true,
+            "current": {"selected": true, "text": "All", "value": "$__all"}
+          }
+        ]
+      },
+      "panels": [
+        {
+          "id": 1,
+          "type": "stat",
+          "title": "Running Containers",
+          "gridPos": {"h": 4, "w": 5, "x": 0, "y": 0},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "count(count by (pod, container) (container_cpu_usage_seconds_total{container!=\"\", container!=\"POD\", namespace=~\"$namespace\", pod=~\"$pod\", node=~\"$node\"}))", "refId": "A"}
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "color": {"mode": "thresholds"},
+              "thresholds": {"mode": "absolute", "steps": [{"color": "blue", "value": null}]}
+            }
+          },
+          "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "colorMode": "background", "graphMode": "none"}
+        },
+        {
+          "id": 2,
+          "type": "stat",
+          "title": "Total CPU (cores)",
+          "gridPos": {"h": 4, "w": 5, "x": 5, "y": 0},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "sum(rate(container_cpu_usage_seconds_total{container!=\"\", container!=\"POD\", namespace=~\"$namespace\", pod=~\"$pod\", node=~\"$node\"}[5m]))", "refId": "A"}
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "decimals": 2,
+              "color": {"mode": "thresholds"},
+              "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}]}
+            }
+          },
+          "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "colorMode": "value", "graphMode": "area"}
+        },
+        {
+          "id": 3,
+          "type": "stat",
+          "title": "Total Memory (working set)",
+          "gridPos": {"h": 4, "w": 5, "x": 10, "y": 0},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "sum(container_memory_working_set_bytes{container!=\"\", container!=\"POD\", namespace=~\"$namespace\", pod=~\"$pod\", node=~\"$node\"})", "refId": "A"}
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "color": {"mode": "thresholds"},
+              "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}]}
+            }
+          },
+          "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "colorMode": "value", "graphMode": "area"}
+        },
+        {
+          "id": 4,
+          "type": "stat",
+          "title": "Container Restarts (last 1h)",
+          "gridPos": {"h": 4, "w": 5, "x": 15, "y": 0},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "sum(increase(container_start_time_seconds{container!=\"\", container!=\"POD\", namespace=~\"$namespace\", pod=~\"$pod\", node=~\"$node\"}[1h]) > 0)", "refId": "A"}
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "color": {"mode": "thresholds"},
+              "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 1}, {"color": "red", "value": 5}]}
+            }
+          },
+          "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "colorMode": "background", "graphMode": "none"}
+        },
+        {
+          "id": 10,
+          "type": "timeseries",
+          "title": "CPU Usage by Container (top 15)",
+          "gridPos": {"h": 9, "w": 12, "x": 0, "y": 4},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "topk(15, sum by (namespace, pod, container) (rate(container_cpu_usage_seconds_total{container!=\"\", container!=\"POD\", namespace=~\"$namespace\", pod=~\"$pod\", node=~\"$node\"}[5m])))", "legendFormat": "{{namespace}}/{{pod}}/{{container}}", "refId": "A"}
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "decimals": 3,
+              "custom": {"drawStyle": "line", "lineInterpolation": "smooth", "fillOpacity": 10, "showPoints": "never"}
+            }
+          },
+          "options": {"legend": {"displayMode": "table", "placement": "bottom", "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi", "sort": "desc"}}
+        },
+        {
+          "id": 11,
+          "type": "timeseries",
+          "title": "Memory Working Set by Container (top 15)",
+          "gridPos": {"h": 9, "w": 12, "x": 12, "y": 4},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "topk(15, sum by (namespace, pod, container) (container_memory_working_set_bytes{container!=\"\", container!=\"POD\", namespace=~\"$namespace\", pod=~\"$pod\", node=~\"$node\"}))", "legendFormat": "{{namespace}}/{{pod}}/{{container}}", "refId": "A"}
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "custom": {"drawStyle": "line", "lineInterpolation": "smooth", "fillOpacity": 10, "showPoints": "never"}
+            }
+          },
+          "options": {"legend": {"displayMode": "table", "placement": "bottom", "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi", "sort": "desc"}}
+        },
+        {
+          "id": 12,
+          "type": "timeseries",
+          "title": "Container Network RX (top 10)",
+          "gridPos": {"h": 9, "w": 12, "x": 0, "y": 13},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "topk(10, sum by (namespace, pod) (rate(container_network_receive_bytes_total{namespace=~\"$namespace\", pod=~\"$pod\", node=~\"$node\"}[5m])))", "legendFormat": "{{namespace}}/{{pod}}", "refId": "A"}
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "Bps",
+              "custom": {"drawStyle": "line", "lineInterpolation": "smooth", "fillOpacity": 10, "showPoints": "never"}
+            }
+          },
+          "options": {"legend": {"displayMode": "table", "placement": "bottom", "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi", "sort": "desc"}}
+        },
+        {
+          "id": 13,
+          "type": "timeseries",
+          "title": "Container Network TX (top 10)",
+          "gridPos": {"h": 9, "w": 12, "x": 12, "y": 13},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "topk(10, sum by (namespace, pod) (rate(container_network_transmit_bytes_total{namespace=~\"$namespace\", pod=~\"$pod\", node=~\"$node\"}[5m])))", "legendFormat": "{{namespace}}/{{pod}}", "refId": "A"}
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "Bps",
+              "custom": {"drawStyle": "line", "lineInterpolation": "smooth", "fillOpacity": 10, "showPoints": "never"}
+            }
+          },
+          "options": {"legend": {"displayMode": "table", "placement": "bottom", "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi", "sort": "desc"}}
+        },
+        {
+          "id": 14,
+          "type": "table",
+          "title": "Top 20 Containers by CPU",
+          "gridPos": {"h": 10, "w": 12, "x": 0, "y": 22},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "topk(20, sum by (namespace, pod, container, node) (rate(container_cpu_usage_seconds_total{container!=\"\", container!=\"POD\", namespace=~\"$namespace\", pod=~\"$pod\", node=~\"$node\"}[5m])))", "format": "table", "instant": true, "refId": "A"}
+          ],
+          "fieldConfig": {
+            "defaults": {"unit": "none", "decimals": 4},
+            "overrides": [
+              {"matcher": {"id": "byName", "options": "Value"}, "properties": [{"id": "displayName", "value": "CPU cores"}]}
+            ]
+          },
+          "options": {"showHeader": true},
+          "transformations": [
+            {"id": "organize", "options": {"excludeByName": {"Time": true, "__name__": true}, "indexByName": {"node": 0, "namespace": 1, "pod": 2, "container": 3, "Value": 4}}}
+          ]
+        },
+        {
+          "id": 15,
+          "type": "table",
+          "title": "Top 20 Containers by Memory",
+          "gridPos": {"h": 10, "w": 12, "x": 12, "y": 22},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "topk(20, sum by (namespace, pod, container, node) (container_memory_working_set_bytes{container!=\"\", container!=\"POD\", namespace=~\"$namespace\", pod=~\"$pod\", node=~\"$node\"}))", "format": "table", "instant": true, "refId": "A"}
+          ],
+          "fieldConfig": {
+            "defaults": {"unit": "bytes"},
+            "overrides": [
+              {"matcher": {"id": "byName", "options": "Value"}, "properties": [{"id": "displayName", "value": "Memory"}]}
+            ]
+          },
+          "options": {"showHeader": true},
+          "transformations": [
+            {"id": "organize", "options": {"excludeByName": {"Time": true, "__name__": true}, "indexByName": {"node": 0, "namespace": 1, "pod": 2, "container": 3, "Value": 4}}}
+          ]
+        },
+        {
+          "id": 16,
+          "type": "timeseries",
+          "title": "Container Filesystem Usage (top 10)",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 32},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "topk(10, sum by (namespace, pod) (container_fs_usage_bytes{container!=\"\", container!=\"POD\", namespace=~\"$namespace\", pod=~\"$pod\", node=~\"$node\"}))", "legendFormat": "{{namespace}}/{{pod}}", "refId": "A"}
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "custom": {"drawStyle": "line", "lineInterpolation": "smooth", "fillOpacity": 10, "showPoints": "never"}
+            }
+          },
+          "options": {"legend": {"displayMode": "table", "placement": "bottom", "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi", "sort": "desc"}}
+        },
+        {
+          "id": 17,
+          "type": "timeseries",
+          "title": "Containers per Namespace",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 32},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {"expr": "count by (namespace) (count by (namespace, pod, container) (container_cpu_usage_seconds_total{container!=\"\", container!=\"POD\", namespace=~\"$namespace\", node=~\"$node\"}))", "legendFormat": "{{namespace}}", "refId": "A"}
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {"drawStyle": "line", "lineInterpolation": "stepAfter", "fillOpacity": 20, "showPoints": "never", "stacking": {"mode": "normal"}}
+            }
+          },
+          "options": {"legend": {"displayMode": "table", "placement": "bottom", "calcs": ["mean", "max"]}, "tooltip": {"mode": "multi", "sort": "desc"}}
+        }
+      ]
+    }

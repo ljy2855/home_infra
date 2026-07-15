@@ -24,7 +24,7 @@ spec:
     spec:
       containers:
       - name: n8n
-        image: n8nio/n8n:latest
+        image: docker.n8n.io/n8nio/n8n:2.15.1
         ports: [{ containerPort: 5678 }]
         env:
         - { name: N8N_HOST,              value: "n8n.cocopam.dev" }     # 바깥 주소

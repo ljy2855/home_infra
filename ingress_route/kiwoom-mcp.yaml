@@ -1,0 +1,36 @@
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: kiwoom-mcp
+  namespace: edge
+  annotations:
+    kubernetes.io/ingress.class: traefik
+spec:
+  entryPoints: ["web"]
+  routes:
+  # 내부 접근 - 전체 허용
+  - match: Host(`stock.home.internal`)
+    kind: Rule
+    services:
+    - name: kiwoom-mcp
+      namespace: tools
+      port: 8000
+  # 외부 /mcp 차단
+  - match: Host(`stock.cocopam.dev`) && PathPrefix(`/mcp`)
+    kind: Rule
+    priority: 100
+    middlewares:
+    - name: block-all
+      namespace: edge
+    services:
+    - name: kiwoom-mcp
+      namespace: tools
+      port: 8000
+  # 외부 대시보드 허용
+  - match: Host(`stock.cocopam.dev`)
+    kind: Rule
+    priority: 50
+    services:
+    - name: kiwoom-mcp
+      namespace: tools
+      port: 8000

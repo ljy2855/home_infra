@@ -9,7 +9,7 @@ data:
     $TTL 60
 
     @   IN SOA ns1.home.internal. admin.home.internal. (
-          2026032501 ; serial
+          2026060101 ; serial
           7200       ; refresh
           3600       ; retry
           1209600    ; expire
@@ -25,3 +25,6 @@ data:
     n8n     IN A 172.16.200.20
     grafana IN A 172.16.200.20
     harbor  IN A 172.16.200.20
+    stock      IN A 172.16.200.20
+    dev-stock  IN A 172.16.200.20
+    sp-brief   IN A 172.16.200.20
