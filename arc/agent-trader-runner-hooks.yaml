@@ -1,0 +1,29 @@
+# Job-started hook for the agent-trader runner (ACTIONS_RUNNER_HOOK_JOB_STARTED).
+# The repository is public, so a fork pull request can carry a workflow that
+# asks for this runner's label. Repo settings already require approval for
+# outside contributors; this hook is the runner-side backstop: any job that is
+# not a push to main or a manual dispatch by an allowed actor fails before its
+# first step runs.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agent-trader-runner-hooks
+  namespace: arc-runners
+data:
+  job-started.sh: |
+    #!/bin/bash
+    set -u
+    refuse() { echo "::error title=runner refused job::$1"; exit 1; }
+    [[ "${GITHUB_REPOSITORY:-}" == "${RUNNER_ALLOWED_REPOSITORY:?}" ]] \
+      || refuse "repository '${GITHUB_REPOSITORY:-?}' is not allowed on this runner"
+    actor="${GITHUB_TRIGGERING_ACTOR:-${GITHUB_ACTOR:-}}"
+    [[ " ${RUNNER_ALLOWED_ACTORS:?} " == *" ${actor} "* ]] \
+      || refuse "actor '${actor:-?}' is not allowed on this runner"
+    case "${GITHUB_EVENT_NAME:-}" in
+      push)
+        [[ "${GITHUB_REF:-}" == "refs/heads/main" ]] \
+          || refuse "push to '${GITHUB_REF:-?}' is not allowed (main only)" ;;
+      workflow_dispatch) ;;
+      *) refuse "event '${GITHUB_EVENT_NAME:-?}' is not allowed (push to main or workflow_dispatch only)" ;;
+    esac
+    echo "runner accepted: ${GITHUB_EVENT_NAME} ${GITHUB_REF} by ${actor}"

@@ -1,0 +1,12 @@
+# All ARC pods (controller, listener, runners) run on soyo next to the trading
+# workloads, because k8s-worker-1's node resolver cannot pull public images.
+# A negative, non-preempting priority makes the kubelet evict CI pods first
+# under memory pressure and stops them from ever preempting anything.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: ci-low
+value: -100
+preemptionPolicy: Never
+globalDefault: false
+description: "CI pods (Actions Runner Controller). Evicted before workload pods; never preempts."
