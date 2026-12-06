@@ -23,8 +23,9 @@ spec:
       imagePullSecrets:
         - name: harbor-pull-secret
       containers:
-        - name: kiwoom-mcp
-          image: harbor.home.internal/library/kiwoom-mcp:live-amd64
+        - name: kiwoom-mcp-mock
+          # 라이브와 동일하게 digest 고정 (mock은 live 태그 갱신을 따라가지 않음)
+          image: harbor.home.internal/library/kiwoom-mcp@sha256:9844c3d468173b64cdb9e9c9c7a66eeb5174233a5edb482d418844b9dd406d79
           imagePullPolicy: Always
           envFrom:
             - secretRef:
@@ -37,7 +38,7 @@ spec:
             - name: KIWOOM_BACKGROUND_AUTO_START
               value: "true"
             - name: KIWOOM_BACKGROUND_EXECUTE_ORDERS
-              value: "true"
+              value: "false"
             - name: KIWOOM_BACKGROUND_CONFIRM_LIVE_TRADING
               value: "false"
           ports:

@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg viewBox="0 0 960 536" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="topology-title topology-desc" id="topology-root">
+<title id="topology-title">Where the cluster runs</title>
+<desc id="topology-desc">Deployment diagram of the three-node hybrid cluster: control plane soyo and NFS host soyo-2 with the k8s-worker-1 VM on the home LAN, and the tainted k8s-ncp-worker on NCP joined over WireGuard.</desc>
+<defs>
+      <style>#topology-root { --color-paper:  #f5f5f5;
+      --color-ink:    #2d3142;
+      --color-muted:  #4f5d75;
+      --color-accent: #bf4520;
+      --font-sans:    'Geist', system-ui, sans-serif;
+      --font-serif:   'Instrument Serif', 'Noto Serif', serif;
+      --font-mono:    'Geist Mono', ui-monospace, monospace; }
+      #topology-root { font-family: var(--font-sans); color: var(--color-ink); }
+      #topology-root .diagram-container { width: 100%; overflow-x: auto; }
+      @media print {
+#topology-root .diagram-container { overflow-x: visible; }
+}</style>
+<marker id="topology-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto-start-reverse"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+<marker id="topology-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto-start-reverse"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+<marker id="topology-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto-start-reverse"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#f5f5f5"/>
+
+<!-- zones -->
+
+<rect x="32" y="40" width="608" height="400" rx="8" fill="#2d3142" stroke="#2d3142" stroke-width="0.8" stroke-dasharray="4,4" fill-opacity="0.02" stroke-opacity="0.2"/>
+<rect x="44" y="44" width="140" height="12" rx="2" fill="#f5f5f5"/>
+<text x="114" y="53" fill="#5a6580" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.14em">HOME LAN · 172.16.0.0/16</text>
+
+<rect x="56" y="72" width="256" height="352" rx="8" fill="#2d3142" stroke="#2d3142" stroke-width="0.8" stroke-dasharray="4,4" fill-opacity="0.02" stroke-opacity="0.2"/>
+<rect x="68" y="76" width="176" height="12" rx="2" fill="#f5f5f5"/>
+<text x="156" y="85" fill="#5a6580" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.14em">SOYO-2 · 172.16.1.22 · KVM HOST</text>
+
+<rect x="696" y="40" width="232" height="400" rx="8" fill="#2d3142" stroke="#2d3142" stroke-width="0.8" stroke-dasharray="4,4" fill-opacity="0.02" stroke-opacity="0.2"/>
+<rect x="708" y="44" width="140" height="12" rx="2" fill="#f5f5f5"/>
+<text x="778" y="53" fill="#5a6580" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.14em">NCP KR-1 · 10.0.200.0/24</text>
+
+<!-- connectors (behind nodes) -->
+
+<path d="M 616,144 H 720" fill="none" stroke="#bf4520" stroke-width="1.2" marker-start="url(#topology-arrow-accent)" marker-end="url(#topology-arrow-accent)"/>
+
+<path d="M 376,184 H 288" fill="none" stroke="#2e5aa8" stroke-width="1.2" marker-start="url(#topology-arrow-link)" marker-end="url(#topology-arrow-link)"/>
+
+<path d="M 184,240 V 296" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#topology-arrow)"/>
+
+<path d="M 416,272 V 340 Q 416,348 408,348 H 288" fill="none" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#topology-arrow-link)"/>
+
+<!-- connector labels -->
+
+<rect x="630" y="126" width="76" height="12" rx="2" fill="#f5f5f5"/>
+<text x="668" y="135" fill="#bf4520" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">WG UDP:51820</text>
+
+<rect x="296" y="166" width="72" height="12" rx="2" fill="#f5f5f5"/>
+<text x="332" y="175" fill="#2e5aa8" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">VXLAN :8472</text>
+
+<rect x="190" y="262" width="60" height="12" rx="2" fill="#f5f5f5"/>
+<text x="220" y="271" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">NFS :2049</text>
+
+<rect x="322" y="330" width="60" height="12" rx="2" fill="#f5f5f5"/>
+<text x="352" y="339" fill="#2e5aa8" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">NFS :2049</text>
+
+<!-- nodes -->
+
+<rect x="80" y="104" width="208" height="136" rx="6" fill="#f5f5f5"/>
+<rect x="80" y="104" width="208" height="136" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<rect x="88" y="110" width="20" height="12" rx="2" fill="none" stroke="#2d3142" stroke-width="0.8" stroke-opacity="0.4"/>
+<text x="98" y="119" fill="#2d3142" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">VM</text>
+<text x="184" y="144" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">k8s-worker-1</text>
+<text x="184" y="159" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">192.168.121.166 · libvirt</text>
+<rect x="88" y="168" width="192" height="24" rx="4" fill="#2d3142" stroke="#4f5d75" stroke-width="0.8" fill-opacity="0.05"/>
+<text x="96" y="184" fill="#2d3142" font-size="12" font-family="'Geist', system-ui, sans-serif">postgres · redis</text>
+<text x="272" y="184" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">15 · 7</text>
+<rect x="88" y="200" width="192" height="24" rx="4" fill="#2d3142" stroke="#4f5d75" stroke-width="0.8" fill-opacity="0.05"/>
+<text x="96" y="216" fill="#2d3142" font-size="12" font-family="'Geist', system-ui, sans-serif">buildkit amd64</text>
+<text x="272" y="216" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">stable</text>
+
+<rect x="80" y="296" width="208" height="104" rx="6" fill="#f5f5f5"/>
+<rect x="80" y="296" width="208" height="104" rx="6" fill="#2d3142" stroke="#4f5d75" stroke-width="1" fill-opacity="0.05"/>
+<rect x="88" y="302" width="32" height="12" rx="2" fill="none" stroke="#4f5d75" stroke-width="0.8" stroke-opacity="0.50"/>
+<text x="104" y="311" fill="#4f5d75" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">HOST</text>
+<text x="184" y="336" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">NFS server</text>
+<text x="184" y="351" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">/data/nfs/k8s</text>
+<rect x="88" y="360" width="192" height="24" rx="4" fill="#2d3142" stroke="#4f5d75" stroke-width="0.8" fill-opacity="0.05"/>
+<text x="96" y="376" fill="#2d3142" font-size="12" font-family="'Geist', system-ui, sans-serif">StorageClass nfs-client</text>
+<text x="272" y="376" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">RWX</text>
+
+<rect x="376" y="104" width="240" height="168" rx="6" fill="#f5f5f5"/>
+<rect x="376" y="104" width="240" height="168" rx="6" fill="#bf4520" stroke="#bf4520" stroke-width="1" fill-opacity="0.08"/>
+<rect x="384" y="110" width="20" height="12" rx="2" fill="none" stroke="#bf4520" stroke-width="0.8" stroke-opacity="0.50"/>
+<text x="394" y="119" fill="#bf4520" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">CP</text>
+<text x="496" y="144" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">soyo</text>
+<text x="496" y="159" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">172.16.1.21 · most workloads</text>
+<rect x="384" y="168" width="224" height="24" rx="4" fill="#2d3142" stroke="#4f5d75" stroke-width="0.8" fill-opacity="0.05"/>
+<text x="392" y="184" fill="#2d3142" font-size="12" font-family="'Geist', system-ui, sans-serif">control plane</text>
+<text x="600" y="184" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">v1.30.14</text>
+<rect x="384" y="200" width="224" height="24" rx="4" fill="#2d3142" stroke="#4f5d75" stroke-width="0.8" fill-opacity="0.05"/>
+<text x="392" y="216" fill="#2d3142" font-size="12" font-family="'Geist', system-ui, sans-serif">traefik · cloudflared</text>
+<text x="600" y="216" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">v3.6.5</text>
+<rect x="384" y="232" width="224" height="24" rx="4" fill="#2d3142" stroke="#4f5d75" stroke-width="0.8" fill-opacity="0.05"/>
+<text x="392" y="248" fill="#2d3142" font-size="12" font-family="'Geist', system-ui, sans-serif">harbor registry</text>
+<text x="600" y="248" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">v2.14.3</text>
+
+<rect x="720" y="104" width="184" height="136" rx="6" fill="#f5f5f5"/>
+<rect x="720" y="104" width="184" height="136" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<rect x="728" y="110" width="20" height="12" rx="2" fill="none" stroke="#2d3142" stroke-width="0.8" stroke-opacity="0.4"/>
+<text x="738" y="119" fill="#2d3142" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">VM</text>
+<text x="812" y="144" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">k8s-ncp-worker</text>
+<text x="812" y="159" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">192.168.200.2 · wg0</text>
+<rect x="728" y="168" width="168" height="24" rx="4" fill="#2d3142" stroke="#4f5d75" stroke-width="0.8" fill-opacity="0.05"/>
+<text x="736" y="184" fill="#2d3142" font-size="12" font-family="'Geist', system-ui, sans-serif">cilium agent</text>
+<text x="888" y="184" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">1.18.0</text>
+<rect x="728" y="200" width="168" height="24" rx="4" fill="#2d3142" stroke="#4f5d75" stroke-width="0.8" fill-opacity="0.05"/>
+<text x="736" y="216" fill="#2d3142" font-size="12" font-family="'Geist', system-ui, sans-serif">node-exporter</text>
+<text x="888" y="216" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">v1.7.0</text>
+
+<!-- callouts + legend -->
+
+<path d="M 512,306 Q 548,300 556,276" fill="none" stroke="#bf4520" stroke-width="1" stroke-dasharray="4,3" stroke-opacity="0.50"/>
+<circle cx="556" cy="274" r="2" fill="#bf4520"/>
+<text x="440" y="324" fill="#bf4520" font-size="14" font-style="italic" font-family="'Instrument Serif', 'Noto Serif', serif">single control plane,</text>
+<text x="440" y="342" fill="#bf4520" font-size="14" font-style="italic" font-family="'Instrument Serif', 'Noto Serif', serif">LB announcer and WG hub:</text>
+<text x="440" y="360" fill="#bf4520" font-size="14" font-style="italic" font-family="'Instrument Serif', 'Noto Serif', serif">today's SPOF</text>
+
+<path d="M 812,282 Q 812,262 812,244" fill="none" stroke="#2d3142" stroke-width="1" stroke-dasharray="4,3" stroke-opacity="0.4"/>
+<circle cx="812" cy="242" r="2" fill="#2d3142"/>
+<text x="720" y="300" fill="#2d3142" font-size="14" font-style="italic" font-family="'Instrument Serif', 'Noto Serif', serif">tainted NoSchedule —</text>
+<text x="720" y="318" fill="#2d3142" font-size="14" font-style="italic" font-family="'Instrument Serif', 'Noto Serif', serif">DaemonSets only;</text>
+<text x="720" y="336" fill="#2d3142" font-size="14" font-style="italic" font-family="'Instrument Serif', 'Noto Serif', serif">no NFS, no LB VIPs</text>
+
+<line x1="32" y1="472" x2="928" y2="472" stroke="#2d3142" stroke-width="0.8" stroke-opacity="0.1"/>
+<text x="32" y="488" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.18em">LEGEND</text>
+<rect x="32" y="499" width="14" height="10" rx="2" fill="#bf4520" stroke="#bf4520" stroke-width="1" fill-opacity="0.08"/>
+<text x="52" y="507" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Single point of failure</text>
+<rect x="200" y="499" width="14" height="10" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="220" y="507" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">k8s node</text>
+<rect x="288" y="499" width="14" height="10" rx="2" fill="#2d3142" stroke="#4f5d75" stroke-width="1" fill-opacity="0.05"/>
+<text x="308" y="507" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Storage host</text>
+<line x1="400" y1="504" x2="428" y2="504" stroke="#bf4520" stroke-width="1.2" marker-end="url(#topology-arrow-accent)"/>
+<text x="436" y="507" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">WireGuard tunnel</text>
+<line x1="548" y1="504" x2="576" y2="504" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#topology-arrow-link)"/>
+<text x="584" y="507" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Crosses a zone</text>
+<line x1="684" y1="504" x2="712" y2="504" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#topology-arrow)"/>
+<text x="720" y="507" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">In-zone</text>
+</svg>

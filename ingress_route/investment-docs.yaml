@@ -1,0 +1,19 @@
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: investment-docs
+  namespace: edge
+  annotations:
+    kubernetes.io/ingress.class: traefik
+spec:
+  entryPoints:
+    - web
+  routes:
+    # docs.cocopam.dev 의 나머지 경로는 ai_study 레포(deploy/k8s/ingressroute.yaml)의 `docs` 라우트가 처리
+    - kind: Rule
+      match: Host(`docs.cocopam.dev`) && PathPrefix(`/investment-theory`)
+      priority: 100
+      services:
+        - name: investment-docs
+          namespace: docs
+          port: 80
