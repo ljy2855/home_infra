@@ -104,6 +104,7 @@ Cloudflare Tunnel. Every route is a Traefik `IngressRoute` in the `edge` namespa
 | [`storage/`](storage/) | NFS subdir provisioner |
 | [`tools/`](tools/) | n8n, postgres, redis, kiwoom-mcp-mock |
 | [`sealed/`](sealed/) | SealedSecrets |
+| [`bot-access/`](bot-access/) | Read-only ServiceAccount for the Orca bots on the owner's laptop |
 | [`ncp/`](ncp/) | Terraform for the NCP remote worker |
 | [`worker-vm/`](worker-vm/) | Vagrant (libvirt) definition of k8s-worker-1 |
 | [`provisioning/`](provisioning/) | OpenStack Terraform (earlier setup) |

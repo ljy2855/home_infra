@@ -1,0 +1,162 @@
+# Read-only Kubernetes identity for the Orca bots on the owner's laptop.
+#
+# The 운영 점검 bot inspects the trading workloads after every weekday close
+# (pods, logs, CronJobs, Jobs, Deployments, nodes, the watcher's status API
+# and the MCP dashboard API). It used to do that with the cluster-admin
+# kubeconfig. This ServiceAccount gives it exactly the reads it needs:
+#
+#   - ClusterRole `view` in tools, edge, arc-systems, arc-runners
+#     (no secrets, no pods/exec, pods/attach, pods/portforward, no writes)
+#   - nodes get/list, cluster-wide (nothing else cluster-scoped)
+#   - GET through the API-server service proxy to two read-only HTTP APIs in
+#     tools: the watcher status server (/state, /recent, /ledger, /health)
+#     and the MCP dashboard API (/api/dashboard, /api/agent_overview, ...).
+#     "get" only allows GET/HEAD through the proxy; the MCP's JSON-RPC
+#     endpoint needs POST and stays closed.
+#
+# Deliberately NOT granted: nodes/proxy. The kubelet authorizes a WebSocket
+# upgrade (an HTTP GET) to /exec, /attach and /portforward with the same
+# "get nodes/proxy" check, so even read-only access to it means exec in any
+# pod on the node. Rotated container log files (read through nodes/proxy
+# before) are therefore out of reach for this account.
+#
+# The laptop kubeconfig (~/.kube/bot-readonly.yaml, chmod 600) is built from
+# the token Secret below and is never committed. Revoke: delete the Secret
+# (the token stops working at once); remove everything: delete this file's
+# objects (see bot-access/README.md).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bot-access
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: bot-readonly
+  namespace: bot-access
+automountServiceAccountToken: false
+---
+# Long-lived token. The token controller fills data.token; the manifest has
+# no data and is safe to commit.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: bot-readonly-token
+  namespace: bot-access
+  annotations:
+    kubernetes.io/service-account.name: bot-readonly
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: bot-readonly-nodes
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: bot-readonly-nodes
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bot-readonly-nodes
+subjects:
+  - kind: ServiceAccount
+    name: bot-readonly
+    namespace: bot-access
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bot-readonly-view
+  namespace: tools
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+subjects:
+  - kind: ServiceAccount
+    name: bot-readonly
+    namespace: bot-access
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bot-readonly-view
+  namespace: edge
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+subjects:
+  - kind: ServiceAccount
+    name: bot-readonly
+    namespace: bot-access
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bot-readonly-view
+  namespace: arc-systems
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+subjects:
+  - kind: ServiceAccount
+    name: bot-readonly
+    namespace: bot-access
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bot-readonly-view
+  namespace: arc-runners
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+subjects:
+  - kind: ServiceAccount
+    name: bot-readonly
+    namespace: bot-access
+---
+# GET-only proxy to the two read-only HTTP APIs. The proxy URL names the
+# service as <name>:<port>, so each service is listed with its port number
+# and port name too.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: bot-readonly-status-proxy
+  namespace: tools
+rules:
+  - apiGroups: [""]
+    resources: ["services/proxy"]
+    resourceNames:
+      - kiwoom-watcher
+      - kiwoom-watcher:8001
+      - kiwoom-watcher:status
+      - kiwoom-mcp
+      - kiwoom-mcp:8000
+      - kiwoom-mcp:http
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bot-readonly-status-proxy
+  namespace: tools
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: bot-readonly-status-proxy
+subjects:
+  - kind: ServiceAccount
+    name: bot-readonly
+    namespace: bot-access
