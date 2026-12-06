@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg viewBox="0 0 960 536" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="topology-title topology-desc" id="topology-root">
+<svg viewBox="0 0 960 480" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="topology-title topology-desc" id="topology-root">
 <title id="topology-title">Where the cluster runs</title>
 <desc id="topology-desc">Deployment diagram of the three-node hybrid cluster: control plane soyo and NFS host soyo-2 with the k8s-worker-1 VM on the home LAN, and the tainted k8s-ncp-worker on NCP joined over WireGuard.</desc>
-<defs>
+<defs><!-- embedded-roboto --><style>@font-face{font-family:'Roboto';font-style:normal;font-weight:400;src:url(data:font/woff2;base64,d09GMgABAAAAABDAAA8AAAAAHjQAABBlAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhwbiDAcgxIGYD9TVEFUXgCBPBEMCqMgnigLZgABNgIkA4FIBCAFhGIHIBtPGhEVtR6SaaQsnL8fxPPv5jc3JJQm+FJoPfVnJkjbJ6ZpVuiay5+IBVhxPz/QNv+Bd1ajW2MVRp+FkiLaiAlTJEQQ2toEnWij/V20i76FbrDUlduvrnv3K21ygAqfRxIS9ElxO5mF/PlZolz2gIrAikACoiNQrq5OVBhT4VV1j7GZh7lKvsyN4REyprzPt1OigCCZ1OLrldMbRT8GotW/u8kgJqFPmzEvTfU6Z+92qjft3bCN6u1r9u+kGv0ml/eYbNuGvTsJoJA6FUzALwMwOoBGJaPuhS1lduQCkCwqRz5Kakc+AJ5ZNe1vTDQtnF762qXaJGJE2B5SLpWvIUd+6pA8lCO/bJn8fAFWqzzMCnWQCqBIsiYX8K7Zxaj8t7afyKfI6G/lZXkitxZ3mw68CyfqEWo8cVPPHgjJYqCPlod/IB/Jd8zshL2RJ9ki9Mqb8m3siUOUKJ9TEtjusNfldflUm4A0kDV9R+8NvsSK9Bt193X+/w9qRcpVPlY5JiHCRIgSI06CCpKkqKSaOmwaaaKZFlc+N40+lBMkDCtrz4BFlnuiCwLFrfTF0kgJx5Z+4GUURu3uRWD0APgiHMrUlaJs3NJllCMpEOCU8KMTX4iXG2Rr8PwW93Iyx3IkB9lNF/OYwSTGoHCMRdjgyWtooY1eRiZrCI2eXDn+fTXJt/ioIUIbQ+hFDAONKJXyJVXyJdXyJbXyJegW+ebEP6Y2kz5mL7keE58kScr7VMo3VMk3VMs31Mo3NMk3tMjntMvX9OY2vbB8RcleXkxPp6cz01fthW9y13Sb5NQl6bAgvWSu8B5p/knQ0DFe3aVMn8vLpBnO1fOUrd+5awfpjXvXrGPe9i2b1jDjNNOEnQd27GXU7jjJkP2g+uEgPhAV6HHsYyAgF+VBH13/cg6znkUMoonEAZnAk+2YpSVnZtGHpxPAb8l4qsagkpGuOIhR+6VQbjM4n75oIIKa5DGvF8RPfzQaGNiTKzZcbl3L+xXVM4DqkVhNn36SOttacxiXGkNBNdAjfa+xURv6M32IJouwl2WWnb/yzIULZzIJ2074+T+YdWPZpRo26qr6fn2McTcL+mgwV0PidOd+aIfW79+sWuHQps37VS+455b9a7arIWi0kcSPz9NHVK9RYePz51L91NmgPVger6l21o9IFzLUlibQuZnaRsfH8mPTTn+GMJYpTGMms1nEUnJsYTcHOIRjJ0T0nLydfgxhDAufwec1zbKG7ez9KvKRvCMl8eQleUaelqfkSXlcHpWH5QG5T+6Ve+TuD1Pjeqm2+NWlAyK+SyuGhGDQzGvBmAaBe0Jvk62druPcSYncX4grqy9GcE/MY1nYUuQyNfwqVXqCXssy8EjfzuK39KBdnap59ffT4WplhmEmk5VjDMOfTlTbYCQresV36BfXE8kKPaUHdSOVgmsmk0aywoiP0ONG6qoZEkadHtP1I8CKUyue3qXOJawsx3Qjjuk6acA9vPxh3Zbj0mEuU+vIe+nsXaWSUocIqlxPyTqtQP5V89TXXaJqW6lUUj3Fonmq52H2lC444pt4nrdo/aFgNnRaMGXQMd3QaYXsgPTyYC4xudDkREUiAEdsq6shnsrrdkzXVc46pOCN9ds9zzy1WHxbqZ6SyK6MWVTiXh7kC4WCdVqp1NcXVDzQQUGfzXJc67DZbTm66VqOabiO2R2YHVbukn8TL+Od8FtpRRaxCpYOKbZgt1TEYMu9cny2WCwWNYpi3hvgjGQKZgohqaKy2qNdKs3iZMzufa7V8cI6UU+Y79TlGhbG+AZavtAf89Liqoxudj4xzZnLsVGB07iWkzZdgSarStwrFgyL2kRyVxZrttRbMtvCnYyZB5uGChm8G3y5+5TKqWsXq9jR1tkXIKoiyrJz5DKPel7ILB9I/a3pG5/uspXpvS4rkEcPZz+Mn+0jgpNauBg8vuqOpwBxvaM3e6XH2dWlru9lt7EX3Rrc5DgcXV3cali3QFXVxpJuVhIavRqzki6Xdy22zs3wuLKIQuaAqOrESp3NJtaDobhkUf75Z91RhOAWwji5Yb2bs3n1sdvYo0De0oXT9Ti5ObvW84ftZKgbYn71xZSJVFXs63LhQLUInE7YH1A9v/wgRnV38aq6Wz8X6Z3XrxD6XnId/ciYrqyqB7oJPZ/kVdk1FfNhH2dXl0pH7DThAnT1uHV1gyfBWdauC2UJrl0M9hqrFH5YwjyeNpq2GVA8DVD8Pn0VgqE7bTQt8nhDGEmPhZH0gOrTvx+vz6DdX9UHAhOkvD1fX/+kgiZj/x1TF7AjbRE8Vha/WITJpniMmpGBUeMpFzMyLgItYXHRZnnHl9+0YzhckcnG9BpGeZOZk2fh23rann65c9/ovR2yCwZqdD+nr3nXTssJuHhKQ9hbWtmTTpcVlmW37KTs2AKo7yqg+Lvqi7HdgrxpSV391NF6hXvx61cV+1kN5jyavqw809CT1+xH2Ns5JHOebuHuEwwb7a/vgOQEwn7K/uf7Zd8cqt2VtaYbPMFQsA+yJ78WnLlc/89B/sH6f85d+kkQQMIBxQWkIOD44n9Tk5ImD44f/M568PuDUPzSq6SThubn2Mcs7zUcvVwDxzTHuP/PX36zYeLkB9rexz7mVfcSbt9EiVo8Wygcodzr0fViD5Sji6xGqSmYlRDGLN8PgRYcUHwVUBzy7x448MYBotgPUHwVUBw8xfiNra8c23r/2M0wFJ+JXMaPE650ZtwtY+DHAcXvZkDZPA4ovhb3iki0Cii+SkEkEig75tiwVO6wZ/k1oaXvNeH+ZZ7DUsNSFXHfymvCPstrwr0rFcTb/wv6Ux6Jh2YYjXVTDMlQ+qN+we70ddnwFKNOMM1oGU5eh1XMcsCiGWNRTRVF1N1jZZoaQH1XAcU3Hv9YY1jvGzc8+FgCWT7q5G0l3LzBTMnWtu3nS3rE+bt5PMZkv3w5S730yc6Ode3dCkbvBFspteRQW+mUcE5Fnjm1dkNP8BWeXp4xyKtlTVrE9jSdeC39oEqwpLxblClvYZjJTPFYOlsKve9seuXlF4OW8XnSr/imuZdT3pkPOo5DxDVfvz/Gy0b99GFj7jzcU/QJ/enRABJe9vHHnn4frwag+KjPPO4z+4f42pjv/bDyUUjAbXHUJIE4uYgpi8eK42xYlkbdcDCt2Xi1VHK46480364Y79X3veTbEULfjdKeDZWJMZyk5LjKhgQ6r4/FlZJLalpzxJKG8eya9iVe3VQdnzZgqrkSpwLnh2AHlOL14pnMinCSMX29bXZfuVi6l9lqyb3lZmxw68i91Tq4hymRHCiRT6c/sU2Ryrda8xVtuaVMSTyrLFZy4kcvBtvcXV5fJM8uaNs+ATm7C1SpLAEXR4TGpTstuu6rPOM8tqaMVmJrxvmrvG7TLYkCR1Q4UkBta6dyeNqCAvWWYVY0a/NIgUpbAMnqlwCl2MERznzuTdqZ/UQ9vb+kSbLIlA/m3HLraHA15t6SW/YwpcL95erZ7HXbKKmcPMFoa8suajAWs0x+nB9XYiXMMkk8k6vIZSjIVij206xw+8cYd7TRA8XPWSZPF9brT5W2WZPvaisjn1J5OrCShpR8YV5rSpE0ar45ujh6sEJszOQ2D5UmFahqQtuE+7PgiO2coerwoYp2MtXpc5cFOm1TVhUlprbgU42VY4WUJexUyKTu8XOyoYyF4KmKBMYOJa18Lq+wxpTPNAtyX8dIO7En7dMHSkSSRWY3WFO5ahZbv55OL+woZqadSJem0YP+ku+8P90GjuD8sp1LhPa8m7qxw9zmMlN0XWP8XNsD+yNeokRIYTLUmWXi2H4gtWCYHfPYFqdMS52IixlPTVMAqQVu/8MJ/pUikR3DN//MI0J7+k3l2DGugmuKbqxPnpS8aFvnZYilFGaFMjNfvKX/5paeMKjJOKYwHeJI+YNxDYL4Wckj++P6jBZJJCunMSqPTW4Ef1FlpQ27GPQzl6jZO9Z7Bxpo66a55QqNdqXCPEdbNwQaaI/Mc1crtNrlwpM+uj4WWB5m5Sp1ucVcbW6RMtxaHlgWHhS0a/OePY/bHmYFf5EcUFc7oG+d+cKPZExfl8+6cMsDNGUfddlNoy7Pv6UY3FfUNp3WNMjKVChzuTUd/Bis7g7OKEUuUxnU3r/YU1M27Go1Cmdb+jdRmyJorPDmupzm8LPlA72cGv8MSEjcHhlMl2fI/Wt9p5JbClNFNGqGRsafTazvv1bftNhoi0upakkvLBZQolmR20qqm4KKvAe2nq2s7OKzMEN71SJFOPlALD5SZ3coKq3RhWZyJRGpDAgLxayF1geOttT0wPLtgZFrsFDNdE+ia1ILehWQlPAX1Y5d2vgul6CIXRFZjnD0pf1xjcKkPQq77WYhWTDIJIUbR+qy98LBOz6i7u5A3OfKSIerP+b58oD38i6/JYz68S7PkF3X/ZawnR4pmI9D27bnjL7JY4EX4KbK9+UnDzeHfvh5QkNRpTyFE0Bzexnm1cFOeXxyNpdU4ILs95llx68N0DZ8UgrRVzabqxXbPR8n57cEJPybVcQsyjzIZhksTEGdKZMmK0yl1PPqly5MQ8PukMVKMyzCgG2xR3j6Er+bPRLM3rht34udZHaHTK54p9Gabz2P2TA4YjtnqD68VGGMHfBZ2Mzy5FkEPk/5pubXUGJrCzYi5wB9wwboGwEpmJVjhSO2c4aqw4cq2slUp89dFui0TVlVlJjagu811ior9gpmW+wRnL7E7y4cCWZv3L5vtYvM6pDJFe80WvOt5zEbBkds5wxVhw9VtJOpTp+/p9kPxLt535wzVGuyLc6YbDEKCQf013/Dro3+/5uDDokA9P/3HHS/85Pu4PjfVhIIZsKoz275/xeCAmFA1H/vEqoQBggAkGT0/m3Tr13bPBVwfYfXT/YUhwq9sn913uxM+u7/4EOhD/10oszhr03/vuqS6KwDAJf/Lhjhlzkp/nMHcOH8tek/jkuiM2zfd5LDOLQQ/gEgSEBGmIWtxDQIJ26BKcQEAsIPYCFcgijkHziNUuE0oiDX1EE3MQ6uIaVw2rGOLU+A9kEH6g5viNyFcnQDbHXaCDlIHSiRXhhHEqAR2Q1CJDcIENfhXXqhCZHBBOEnsBJ+gv1OCIwhbTCBTEEDaw3iCkwgQZ+AeBBckFYYcXSAGIfHEED8Hgoc82AKUQEZGYMcx1cOQEBPYZ1zS4LTQAIjOE1D4ORI0gOOPgcQF2IuEzxXlQRwJxArieAJv1Q6QBKsVSKwBU5UohAO5kpH2AIt2hPSJpcc0IgQBq4QWhkB7rCBR2a6rxArJ0RImiDVhaCfcHneVhABH8TQClKQgR5KQAVaUNZLfjq6BfQgWz69HtSgAwziIR5UoAYxtIMEVNAeIAaURutADBT+maVQASpoBlXyNCqIgwoQgxQMoIAm0EJ1MloLOmiF302GZKBAAiRCKmQBGZIgAZIgLWiPvBDzhWdBKZQCC7LkLTK3ABPRjOnuAq0NUP71EiERyFAFMhDLXkgTWUYmV4EcxCBi1flgsBOYfXQdkCHSYloKrRevZ4BmoIAIVKCsmV8FKpCCAsS21DqIR17ACBJpTDprGRFETVsb+F8+ObeoLQ==) format('woff2');}</style><!-- embedded-roboto -->
       <style>#topology-root { --color-paper:  #f5f5f5;
       --color-ink:    #2d3142;
       --color-muted:  #4f5d75;
       --color-accent: #bf4520;
       --font-sans:    'Geist', system-ui, sans-serif;
-      --font-serif:   'Instrument Serif', 'Noto Serif', serif;
+      --font-title:   'Roboto', 'Noto Sans', Arial, sans-serif;
       --font-mono:    'Geist Mono', ui-monospace, monospace; }
       #topology-root { font-family: var(--font-sans); color: var(--color-ink); }
       #topology-root .diagram-container { width: 100%; overflow-x: auto; }
@@ -113,32 +113,17 @@
 <text x="736" y="216" fill="#2d3142" font-size="12" font-family="'Geist', system-ui, sans-serif">node-exporter</text>
 <text x="888" y="216" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">v1.7.0</text>
 
-<!-- callouts + legend -->
+<!-- callouts -->
 
 <path d="M 512,306 Q 548,300 556,276" fill="none" stroke="#bf4520" stroke-width="1" stroke-dasharray="4,3" stroke-opacity="0.50"/>
 <circle cx="556" cy="274" r="2" fill="#bf4520"/>
-<text x="440" y="324" fill="#bf4520" font-size="14" font-style="italic" font-family="'Instrument Serif', 'Noto Serif', serif">single control plane,</text>
-<text x="440" y="342" fill="#bf4520" font-size="14" font-style="italic" font-family="'Instrument Serif', 'Noto Serif', serif">LB announcer and WG hub:</text>
-<text x="440" y="360" fill="#bf4520" font-size="14" font-style="italic" font-family="'Instrument Serif', 'Noto Serif', serif">today's SPOF</text>
+<text x="440" y="324" fill="#bf4520" font-size="13" font-family="'Roboto', 'Noto Sans', Arial, sans-serif">single control plane,</text>
+<text x="440" y="342" fill="#bf4520" font-size="13" font-family="'Roboto', 'Noto Sans', Arial, sans-serif">LB announcer and WG hub:</text>
+<text x="440" y="360" fill="#bf4520" font-size="13" font-family="'Roboto', 'Noto Sans', Arial, sans-serif">today's SPOF</text>
 
 <path d="M 812,282 Q 812,262 812,244" fill="none" stroke="#2d3142" stroke-width="1" stroke-dasharray="4,3" stroke-opacity="0.4"/>
 <circle cx="812" cy="242" r="2" fill="#2d3142"/>
-<text x="720" y="300" fill="#2d3142" font-size="14" font-style="italic" font-family="'Instrument Serif', 'Noto Serif', serif">tainted NoSchedule —</text>
-<text x="720" y="318" fill="#2d3142" font-size="14" font-style="italic" font-family="'Instrument Serif', 'Noto Serif', serif">DaemonSets only;</text>
-<text x="720" y="336" fill="#2d3142" font-size="14" font-style="italic" font-family="'Instrument Serif', 'Noto Serif', serif">no NFS, no LB VIPs</text>
-
-<line x1="32" y1="472" x2="928" y2="472" stroke="#2d3142" stroke-width="0.8" stroke-opacity="0.1"/>
-<text x="32" y="488" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.18em">LEGEND</text>
-<rect x="32" y="499" width="14" height="10" rx="2" fill="#bf4520" stroke="#bf4520" stroke-width="1" fill-opacity="0.08"/>
-<text x="52" y="507" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Single point of failure</text>
-<rect x="200" y="499" width="14" height="10" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
-<text x="220" y="507" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">k8s node</text>
-<rect x="288" y="499" width="14" height="10" rx="2" fill="#2d3142" stroke="#4f5d75" stroke-width="1" fill-opacity="0.05"/>
-<text x="308" y="507" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Storage host</text>
-<line x1="400" y1="504" x2="428" y2="504" stroke="#bf4520" stroke-width="1.2" marker-end="url(#topology-arrow-accent)"/>
-<text x="436" y="507" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">WireGuard tunnel</text>
-<line x1="548" y1="504" x2="576" y2="504" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#topology-arrow-link)"/>
-<text x="584" y="507" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Crosses a zone</text>
-<line x1="684" y1="504" x2="712" y2="504" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#topology-arrow)"/>
-<text x="720" y="507" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">In-zone</text>
+<text x="720" y="300" fill="#2d3142" font-size="13" font-family="'Roboto', 'Noto Sans', Arial, sans-serif">tainted NoSchedule —</text>
+<text x="720" y="318" fill="#2d3142" font-size="13" font-family="'Roboto', 'Noto Sans', Arial, sans-serif">DaemonSets only;</text>
+<text x="720" y="336" fill="#2d3142" font-size="13" font-family="'Roboto', 'Noto Sans', Arial, sans-serif">no NFS, no LB VIPs</text>
 </svg>
