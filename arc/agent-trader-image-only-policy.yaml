@@ -1,0 +1,150 @@
+# Admission backstop for the agent-trader deploy runner. RBAC lets its
+# ServiceAccount patch the named trading workloads; this policy narrows that to
+# "replace the container image with a kiwoom-mcp image pinned by digest".
+# Args (--execute-orders and the strategy flags), env, volumes (the ledger
+# claimName), replicas, schedules and everything else listed below must stay as
+# they were, so a buggy or hostile workflow cannot flip live trading, move the
+# ledger off its local volume, or mount other secrets. Other users (the owner's
+# kubectl, controllers) are not affected.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: agent-trader-deploy-image-only-deployments
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["apps"]
+        apiVersions: ["v1"]
+        operations: ["UPDATE"]
+        resources: ["deployments"]
+  matchConditions:
+    - name: deploy-runner-only
+      expression: "request.userInfo.username == 'system:serviceaccount:arc-runners:agent-trader-deploy'"
+  variables:
+    - name: new
+      expression: "object.spec.template.spec"
+    - name: old
+      expression: "oldObject.spec.template.spec"
+  validations:
+    - expression: >-
+        variables.new.containers.all(c,
+          c.image.matches('^harbor\\.home\\.internal/library/kiwoom-mcp@sha256:[0-9a-f]{64}$'))
+      message: "images must be harbor.home.internal/library/kiwoom-mcp pinned by digest"
+    - expression: >-
+        variables.new.containers.map(c, c.name) == variables.old.containers.map(c, c.name)
+        && !has(variables.new.initContainers) && !has(variables.old.initContainers)
+        && !has(variables.new.ephemeralContainers)
+      message: "the container list may not change"
+    - expression: >-
+        variables.new.containers.all(c, variables.old.containers.exists(o, o.name == c.name
+          && c.?command == o.?command && c.?args == o.?args
+          && c.?env == o.?env && c.?envFrom == o.?envFrom
+          && c.?volumeMounts == o.?volumeMounts && c.?securityContext == o.?securityContext
+          && c.?ports == o.?ports && c.?workingDir == o.?workingDir
+          && c.?resources == o.?resources && c.?imagePullPolicy == o.?imagePullPolicy))
+      message: "only the container image may change (command, args, env, mounts, resources are fixed)"
+    - expression: >-
+        variables.new.?volumes == variables.old.?volumes
+        && variables.new.?serviceAccountName == variables.old.?serviceAccountName
+        && variables.new.?automountServiceAccountToken == variables.old.?automountServiceAccountToken
+        && variables.new.?nodeSelector == variables.old.?nodeSelector
+        && variables.new.?affinity == variables.old.?affinity
+        && variables.new.?tolerations == variables.old.?tolerations
+        && variables.new.?securityContext == variables.old.?securityContext
+        && variables.new.?imagePullSecrets == variables.old.?imagePullSecrets
+        && variables.new.?hostNetwork == variables.old.?hostNetwork
+        && variables.new.?hostPID == variables.old.?hostPID
+        && variables.new.?hostIPC == variables.old.?hostIPC
+        && variables.new.?runtimeClassName == variables.old.?runtimeClassName
+        && variables.new.?priorityClassName == variables.old.?priorityClassName
+      message: "pod-level fields (volumes, identity, placement, security) may not change"
+    - expression: >-
+        object.spec.?replicas == oldObject.spec.?replicas
+        && object.spec.?strategy == oldObject.spec.?strategy
+        && object.spec.?paused == oldObject.spec.?paused
+      message: "replicas, strategy and paused may not change"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: agent-trader-deploy-image-only-deployments
+spec:
+  policyName: agent-trader-deploy-image-only-deployments
+  validationActions: ["Deny"]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: tools
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: agent-trader-deploy-image-only-cronjobs
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["batch"]
+        apiVersions: ["v1"]
+        operations: ["UPDATE"]
+        resources: ["cronjobs"]
+  matchConditions:
+    - name: deploy-runner-only
+      expression: "request.userInfo.username == 'system:serviceaccount:arc-runners:agent-trader-deploy'"
+  variables:
+    - name: new
+      expression: "object.spec.jobTemplate.spec.template.spec"
+    - name: old
+      expression: "oldObject.spec.jobTemplate.spec.template.spec"
+  validations:
+    - expression: >-
+        variables.new.containers.all(c,
+          c.image.matches('^harbor\\.home\\.internal/library/kiwoom-mcp@sha256:[0-9a-f]{64}$'))
+      message: "images must be harbor.home.internal/library/kiwoom-mcp pinned by digest"
+    - expression: >-
+        variables.new.containers.map(c, c.name) == variables.old.containers.map(c, c.name)
+        && !has(variables.new.initContainers) && !has(variables.old.initContainers)
+        && !has(variables.new.ephemeralContainers)
+      message: "the container list may not change"
+    - expression: >-
+        variables.new.containers.all(c, variables.old.containers.exists(o, o.name == c.name
+          && c.?command == o.?command && c.?args == o.?args
+          && c.?env == o.?env && c.?envFrom == o.?envFrom
+          && c.?volumeMounts == o.?volumeMounts && c.?securityContext == o.?securityContext
+          && c.?ports == o.?ports && c.?workingDir == o.?workingDir
+          && c.?resources == o.?resources && c.?imagePullPolicy == o.?imagePullPolicy))
+      message: "only the container image may change (command, args, env, mounts, resources are fixed)"
+    - expression: >-
+        variables.new.?volumes == variables.old.?volumes
+        && variables.new.?serviceAccountName == variables.old.?serviceAccountName
+        && variables.new.?automountServiceAccountToken == variables.old.?automountServiceAccountToken
+        && variables.new.?nodeSelector == variables.old.?nodeSelector
+        && variables.new.?affinity == variables.old.?affinity
+        && variables.new.?tolerations == variables.old.?tolerations
+        && variables.new.?securityContext == variables.old.?securityContext
+        && variables.new.?imagePullSecrets == variables.old.?imagePullSecrets
+        && variables.new.?hostNetwork == variables.old.?hostNetwork
+        && variables.new.?hostPID == variables.old.?hostPID
+        && variables.new.?hostIPC == variables.old.?hostIPC
+        && variables.new.?runtimeClassName == variables.old.?runtimeClassName
+        && variables.new.?priorityClassName == variables.old.?priorityClassName
+      message: "pod-level fields (volumes, identity, placement, security) may not change"
+    - expression: >-
+        object.spec.schedule == oldObject.spec.schedule
+        && object.spec.?suspend == oldObject.spec.?suspend
+        && object.spec.?timeZone == oldObject.spec.?timeZone
+        && object.spec.jobTemplate.spec.?activeDeadlineSeconds == oldObject.spec.jobTemplate.spec.?activeDeadlineSeconds
+      message: "schedule, suspend, time zone and deadline may not change"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: agent-trader-deploy-image-only-cronjobs
+spec:
+  policyName: agent-trader-deploy-image-only-cronjobs
+  validationActions: ["Deny"]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: tools

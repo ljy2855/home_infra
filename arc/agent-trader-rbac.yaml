@@ -1,0 +1,55 @@
+# Identity of the agent-trader deploy runner pods (arc-runners) and the only
+# Kubernetes rights it has: change the image of the named trading workloads in
+# `tools`, watch their rollout, and read the watcher's read-only status API
+# for the post-deploy ledger-storage check. Nothing cluster-wide, no secrets,
+# no pods/exec, no create/delete, nothing in any other namespace.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: agent-trader-deploy
+  namespace: arc-runners
+automountServiceAccountToken: true
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: agent-trader-deploy
+  namespace: tools
+rules:
+  # `kubectl set image` (patch) and `kubectl rollout status` (get + list/watch
+  # with a metadata.name field selector, which resourceNames allows).
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["kiwoom-mcp", "kiwoom-watcher"]
+    verbs: ["get", "list", "watch", "patch"]
+  - apiGroups: ["batch"]
+    resources: ["cronjobs"]
+    resourceNames:
+      - kiwoom-watcher-health
+      - kiwoom-pre-open-autopilot
+      - kiwoom-post-market-autopilot
+      - kiwoom-pre-open-discord
+      - kiwoom-post-market-discord
+      - kiwoom-live-journal
+      - kiwoom-ops-digest
+    verbs: ["get", "patch"]
+  # GET-only proxy to the watcher's status server (/health, /ledger). Its
+  # routes are all read-only; "get" does not allow POST through the proxy.
+  - apiGroups: [""]
+    resources: ["services/proxy"]
+    resourceNames: ["kiwoom-watcher", "kiwoom-watcher:status", "kiwoom-watcher:8001"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: agent-trader-deploy
+  namespace: tools
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: agent-trader-deploy
+subjects:
+  - kind: ServiceAccount
+    name: agent-trader-deploy
+    namespace: arc-runners

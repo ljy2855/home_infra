@@ -1,0 +1,113 @@
+# helm upgrade --install agent-trader-deploy \
+#   oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set \
+#   --version 0.15.1 -n arc-runners -f arc/agent-trader-runner-values.yaml
+# Ephemeral runners (one job per pod) for github.com/ljy2855/agent-trader only.
+# Workflows target them with `runs-on: agent-trader-deploy`. See arc/README.md.
+
+githubConfigUrl: https://github.com/ljy2855/agent-trader
+# GitHub App (Administration r/w + Metadata r, installed on this one repo).
+# Created by the owner with kubectl; never committed. Keys: github_app_id,
+# github_app_installation_id, github_app_private_key.
+githubConfigSecret: agent-trader-github-app
+
+runnerScaleSetName: agent-trader-deploy
+minRunners: 0
+maxRunners: 1
+
+controllerServiceAccount:
+  namespace: arc-systems
+  name: arc-gha-rs-controller
+
+listenerTemplate:
+  spec:
+    nodeSelector:
+      kubernetes.io/hostname: soyo
+    priorityClassName: ci-low
+    containers:
+      - name: listener
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+
+template:
+  spec:
+    # Deploy identity: see arc/agent-trader-rbac.yaml and
+    # arc/agent-trader-image-only-policy.yaml.
+    serviceAccountName: agent-trader-deploy
+    automountServiceAccountToken: true
+    # soyo: k8s-worker-1 cannot pull public images (README). Runner jobs are
+    # light (no image builds: those run on GitHub-hosted runners).
+    nodeSelector:
+      kubernetes.io/hostname: soyo
+    priorityClassName: ci-low
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1001
+      fsGroup: 1001
+      seccompProfile:
+        type: RuntimeDefault
+    containers:
+      - name: runner
+        image: ghcr.io/actions/actions-runner:2.338.2@sha256:6d0b2d80d80f143f77dcb676e50920100bbb547e39e883454d57f45ab8c31300
+        command: ["/home/runner/run.sh"]
+        env:
+          - name: ACTIONS_RUNNER_HOOK_JOB_STARTED
+            value: /home/runner/hooks/job-started.sh
+          - name: RUNNER_ALLOWED_REPOSITORY
+            value: ljy2855/agent-trader
+          - name: RUNNER_ALLOWED_ACTORS   # space-separated GitHub logins
+            value: ljy2855
+          # Harbor robot account (push+pull on project library), see README.
+          - name: DOCKER_CONFIG
+            value: /home/runner/.registry
+          # Harbor's token realm is http://, which crane only accepts when the
+          # registry itself is addressed over plain http; push via port 80.
+          # Workloads keep the same image names without a port.
+          - name: REGISTRY_PUSH_HOST
+            value: harbor.home.internal:80
+          - name: REGISTRY_INSECURE
+            value: "true"
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+            ephemeral-storage: 512Mi
+          limits:
+            cpu: "1"
+            memory: 1Gi
+            ephemeral-storage: 3Gi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+        volumeMounts:
+          - name: work
+            mountPath: /home/runner/_work
+          - name: hooks
+            mountPath: /home/runner/hooks
+            readOnly: true
+          - name: registry
+            mountPath: /home/runner/.registry
+            readOnly: true
+    volumes:
+      - name: work
+        emptyDir:
+          sizeLimit: 3Gi
+      - name: hooks
+        configMap:
+          name: agent-trader-runner-hooks
+          defaultMode: 0555
+      - name: registry
+        secret:
+          secretName: agent-trader-harbor-push
+          defaultMode: 0440
+          items:
+            - key: .dockerconfigjson
+              path: config.json
