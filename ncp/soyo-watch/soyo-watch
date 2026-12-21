@@ -1,0 +1,385 @@
+#!/usr/bin/env python3
+"""soyo-watch: NCP 워커에서 홈 컨트롤 플레인 soyo가 살아 있는지 보고 디스코드로 알린다.
+
+systemd timer가 1분마다 한 번 실행한다(soyo-watch.timer). 한 번 실행할 때 하는 일:
+
+1. soyo의 TCP 6443과 22에 연결해 본다. 둘 다 실패해야 그 회차를 실패로 센다.
+2. 연속 실패가 기준(기본 3회)에 닿으면 "다운"으로 바꾸고 알림을 한 건 큐에 넣는다.
+   다운 상태에서는 더 넣지 않는다.
+3. 다운 상태에서 다시 응답하면 "복구"로 바꾸고 복구 알림을 한 건 큐에 넣는다.
+4. 큐에 쌓인 알림을 순서대로 보낸다. 전송에 실패하면 남겨 두고 다음 회차에 다시 보낸다.
+
+상태와 큐는 상태 파일(기본 /var/lib/soyo-watch/state.json)에 두므로, 이 노드가
+재부팅되거나 timer가 다시 시작돼도 같은 다운을 두 번 알리지 않는다.
+
+soyo는 집 쪽 WireGuard 끝점이기도 해서, 여기서는 soyo 자체가 꺼진 것인지 집
+공유기·인터넷이 끊긴 것인지 구분할 수 없다. 알림 문구도 그 범위로 적는다.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import urllib.error
+import urllib.request
+from datetime import datetime, timedelta, timezone
+
+KST = timezone(timedelta(hours=9), "KST")  # 한국은 서머타임이 없다
+
+DEFAULTS = {
+    "SOYO_WATCH_TARGET": "172.16.1.21",
+    "SOYO_WATCH_PORTS": "6443,22",
+    "SOYO_WATCH_THRESHOLD": "3",
+    "SOYO_WATCH_CONNECT_TIMEOUT": "3",
+    "SOYO_WATCH_WG_IFACE": "wg0",
+    "SOYO_WATCH_STATE_FILE": "/var/lib/soyo-watch/state.json",
+    "SOYO_WATCH_WEBHOOK_FILE": "/etc/soyo-watch/webhook",
+}
+
+MARKET_OPEN = (8, 30)   # 자동매매가 도는 평일 시간대(KST)
+MARKET_CLOSE = (15, 30)
+MAX_PENDING = 20        # 전송이 계속 실패할 때 큐가 끝없이 커지지 않게
+USER_AGENT = "soyo-watch/1.0 (+home_infra)"
+
+
+def log(msg: str) -> None:
+    print(f"soyo-watch: {msg}", file=sys.stderr, flush=True)
+
+
+# --------------------------------------------------------------------------- 시간
+
+
+def now_kst() -> datetime:
+    override = os.environ.get("SOYO_WATCH_NOW")  # 시험용: ISO 시각
+    if override:
+        dt = datetime.fromisoformat(override)
+        return dt if dt.tzinfo else dt.replace(tzinfo=KST)
+    return datetime.now(KST)
+
+
+def fmt_time(dt: datetime) -> str:
+    return dt.astimezone(KST).strftime("%Y-%m-%d %H:%M:%S KST")
+
+
+def fmt_duration(seconds: float) -> str:
+    seconds = int(max(0, seconds))
+    days, rem = divmod(seconds, 86400)
+    hours, rem = divmod(rem, 3600)
+    minutes, secs = divmod(rem, 60)
+    parts = []
+    if days:
+        parts.append(f"{days}일")
+    if hours:
+        parts.append(f"{hours}시간")
+    if minutes:
+        parts.append(f"{minutes}분")
+    if not parts:
+        parts.append(f"{secs}초")
+    return " ".join(parts)
+
+
+def in_market_hours(dt: datetime) -> bool:
+    dt = dt.astimezone(KST)
+    if dt.weekday() >= 5:
+        return False
+    hm = (dt.hour, dt.minute)
+    return MARKET_OPEN <= hm < MARKET_CLOSE
+
+
+def market_overlap_seconds(start: datetime, end: datetime) -> float:
+    """start~end 사이에 평일 08:30~15:30(KST)과 겹친 시간(초)."""
+    start, end = start.astimezone(KST), end.astimezone(KST)
+    if end <= start:
+        return 0.0
+    total = 0.0
+    day = start.replace(hour=0, minute=0, second=0, microsecond=0)
+    while day < end:
+        if day.weekday() < 5:
+            open_ = day.replace(hour=MARKET_OPEN[0], minute=MARKET_OPEN[1])
+            close = day.replace(hour=MARKET_CLOSE[0], minute=MARKET_CLOSE[1])
+            lo, hi = max(start, open_), min(end, close)
+            if hi > lo:
+                total += (hi - lo).total_seconds()
+        day += timedelta(days=1)
+    return total
+
+
+# --------------------------------------------------------------------------- 점검
+
+
+def probe(target: str, ports: list[int], timeout: float) -> list[int]:
+    """연결에 성공한 포트 목록. 비어 있으면 이번 회차는 실패."""
+    ok = []
+    for port in ports:
+        try:
+            with socket.create_connection((target, port), timeout=timeout):
+                ok.append(port)
+        except OSError:
+            pass
+    return ok
+
+
+def wg_last_handshake(iface: str) -> datetime | None:
+    """WireGuard 피어의 마지막 handshake 시각. 읽지 못하면 None (읽기만 한다)."""
+    try:
+        out = subprocess.run(
+            ["wg", "show", iface, "latest-handshakes"],
+            capture_output=True, text=True, timeout=5, check=True,
+        ).stdout
+    except (OSError, subprocess.SubprocessError) as exc:
+        log(f"wg handshake를 읽지 못함: {exc}")
+        return None
+    stamps = []
+    for line in out.splitlines():
+        fields = line.split()
+        if len(fields) == 2 and fields[1].isdigit() and int(fields[1]) > 0:
+            stamps.append(int(fields[1]))
+    if not stamps:
+        return None
+    return datetime.fromtimestamp(max(stamps), KST)
+
+
+def describe_handshake(hs: datetime | None, now: datetime) -> str:
+    if hs is None:
+        return "알 수 없음(handshake 기록 없음)"
+    return f"{fmt_duration((now - hs).total_seconds())} 전 ({fmt_time(hs)})"
+
+
+# --------------------------------------------------------------------------- 문구
+
+
+def down_message(target, ports, now, first_failure, failures, hs) -> str:
+    lines = [
+        "🚨 **soyo 응답 없음 — soyo 전원 / 집 네트워크 확인 필요**",
+        f"- 감지: {fmt_time(now)} (첫 실패 {fmt_time(first_failure)}, 연속 {failures}회)",
+        f"- 대상: `{target}` TCP {', '.join(map(str, ports))} 모두 연결 실패 (NCP 워커에서 확인)",
+        f"- WireGuard 마지막 handshake: {describe_handshake(hs, now)}",
+        "- 원인 범위: soyo가 집 쪽 WireGuard 끝점이라 soyo가 꺼진 것인지 집 공유기·인터넷이 "
+        "끊긴 것인지는 여기서 구분하지 못합니다. 클러스터(API·Traefik·stock.cocopam.dev)는 멈춘 상태입니다.",
+    ]
+    if in_market_hours(now):
+        lines.append("- ⚠️ **지금 장중입니다 — 자동매매 중단 상태** (kiwoom-watcher·kiwoom-mcp 모두 soyo 위)")
+    else:
+        lines.append("- 자동매매: 지금은 장 시간(평일 08:30~15:30) 밖. 다음 장 전까지 복구되지 않으면 자동매매도 못 돕니다.")
+    return "\n".join(lines)
+
+
+def recovery_message(target, ok_ports, now, down_since) -> str:
+    lines = [
+        "✅ **soyo 복구 — 다시 응답합니다**",
+        f"- 복구 확인: {fmt_time(now)}",
+        f"- 다운 지속: 약 {fmt_duration((now - down_since).total_seconds())} (첫 실패 {fmt_time(down_since)}부터)",
+        f"- 응답한 포트: `{target}` TCP {', '.join(map(str, ok_ports))}",
+    ]
+    overlap = market_overlap_seconds(down_since, now)
+    if overlap > 0:
+        lines.append(f"- ⚠️ 그동안 장중 **{fmt_duration(overlap)}** 자동매매가 멈춰 있었습니다. 주문·포지션 상태를 확인하세요.")
+    lines.append("- 확인할 것: `kubectl get nodes`, kiwoom-watcher·kiwoom-mcp 파드, stock.cocopam.dev")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------------------------------- 상태
+
+
+def fresh_state(target: str) -> dict:
+    return {
+        "target": target,
+        "status": "up",
+        "consecutive_failures": 0,
+        "first_failure_at": None,
+        "down_since": None,
+        "last_ok_at": None,
+        "pending": [],
+    }
+
+
+def load_state(path: str, target: str) -> dict:
+    try:
+        with open(path, encoding="utf-8") as f:
+            state = json.load(f)
+    except FileNotFoundError:
+        return fresh_state(target)
+    except (OSError, ValueError) as exc:
+        log(f"상태 파일 {path}을(를) 읽지 못해 새로 시작: {exc}")
+        return fresh_state(target)
+    if state.get("target") != target:
+        log(f"대상이 {state.get('target')} → {target}(으)로 바뀌어 상태를 새로 시작")
+        return fresh_state(target)
+    base = fresh_state(target)
+    base.update(state)
+    return base
+
+
+def save_state(path: str, state: dict) -> None:
+    directory = os.path.dirname(path) or "."
+    os.makedirs(directory, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".state.", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(state, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def enqueue(state: dict, kind: str, text: str, now: datetime) -> None:
+    state["pending"].append({"kind": kind, "created_at": now.isoformat(), "text": text})
+    if len(state["pending"]) > MAX_PENDING:
+        dropped = len(state["pending"]) - MAX_PENDING
+        state["pending"] = state["pending"][-MAX_PENDING:]
+        log(f"전송 대기 알림이 {MAX_PENDING}건을 넘어 오래된 {dropped}건을 버림")
+
+
+def step(state: dict, ok_ports: list[int], now: datetime, args, hs_reader) -> None:
+    """점검 결과 한 번을 상태에 반영한다. 알림은 큐에만 넣는다."""
+    if ok_ports:
+        if state["status"] == "down":
+            since = datetime.fromisoformat(state["down_since"])
+            enqueue(state, "recovery", recovery_message(args.target, ok_ports, now, since), now)
+            log(f"복구: {args.target} 응답 (포트 {ok_ports}), 다운 {fmt_duration((now - since).total_seconds())}")
+        elif state["consecutive_failures"]:
+            log(f"{args.target} 다시 응답 (연속 실패 {state['consecutive_failures']}회는 기준 미만이라 알리지 않음)")
+        state.update(status="up", consecutive_failures=0, first_failure_at=None,
+                     down_since=None, last_ok_at=now.isoformat())
+        return
+
+    state["consecutive_failures"] += 1
+    if not state["first_failure_at"]:
+        state["first_failure_at"] = now.isoformat()
+    first = datetime.fromisoformat(state["first_failure_at"])
+    log(f"{args.target} TCP {args.ports} 모두 실패 (연속 {state['consecutive_failures']}회, 상태 {state['status']})")
+    if state["status"] == "up" and state["consecutive_failures"] >= args.threshold:
+        state["status"] = "down"
+        state["down_since"] = first.isoformat()
+        hs = hs_reader()
+        enqueue(state, "down", down_message(args.target, args.ports, now, first,
+                                            state["consecutive_failures"], hs), now)
+        log("다운으로 판정, 알림을 큐에 넣음")
+
+
+# --------------------------------------------------------------------------- 전송
+
+
+def read_webhook(path: str) -> str | None:
+    try:
+        with open(path, encoding="utf-8") as f:
+            url = f.read().strip()
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        log(f"웹훅 파일 {path}을(를) 읽지 못함: {exc}")
+        return None
+    return url or None
+
+
+def send_discord(url: str, text: str, timeout: float = 10) -> None:
+    body = json.dumps({
+        "content": text[:1990],
+        "username": "soyo-watch",
+        "allowed_mentions": {"parse": []},
+    }).encode()
+    req = urllib.request.Request(url, data=body, method="POST", headers={
+        "Content-Type": "application/json",
+        "User-Agent": USER_AGENT,
+    })
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        if resp.status >= 300:
+            raise RuntimeError(f"HTTP {resp.status}")
+
+
+def flush(state: dict, args) -> None:
+    if not state["pending"]:
+        return
+    url = None if args.dry_run else read_webhook(args.webhook_file)
+    if not args.dry_run and url is None:
+        log(f"웹훅 파일 {args.webhook_file}이(가) 없거나 비어 있어 전송 대신 출력함(dry-run과 같음)")
+    while state["pending"]:
+        item = state["pending"][0]
+        if url is None:
+            print(f"----- [dry-run] {item['kind']} -----\n{item['text']}\n", flush=True)
+        else:
+            try:
+                send_discord(url, item["text"])
+            except urllib.error.HTTPError as exc:
+                log(f"디스코드 전송 실패 ({item['kind']}): HTTP {exc.code}. 다음 회차에 다시 보냄")
+                return
+            except Exception as exc:  # 네트워크 오류 등: 웹훅 URL은 로그에 남기지 않는다
+                log(f"디스코드 전송 실패 ({item['kind']}): {type(exc).__name__}. 다음 회차에 다시 보냄")
+                return
+            log(f"디스코드로 보냄: {item['kind']}")
+        state["pending"].pop(0)
+        save_state(args.state_file, state)
+
+
+# --------------------------------------------------------------------------- 진입점
+
+
+def parse_args(argv=None):
+    env = {k: os.environ.get(k, v) for k, v in DEFAULTS.items()}
+    p = argparse.ArgumentParser(description="soyo가 응답하지 않으면 디스코드로 알린다")
+    p.add_argument("--target", default=env["SOYO_WATCH_TARGET"], help="감시할 IP (시험용으로 덮어쓰기)")
+    p.add_argument("--ports", default=env["SOYO_WATCH_PORTS"], help="쉼표로 구분한 TCP 포트, 모두 실패해야 실패")
+    p.add_argument("--threshold", type=int, default=int(env["SOYO_WATCH_THRESHOLD"]), help="연속 실패 몇 번에 다운으로 볼지")
+    p.add_argument("--connect-timeout", type=float, default=float(env["SOYO_WATCH_CONNECT_TIMEOUT"]))
+    p.add_argument("--wg-iface", default=env["SOYO_WATCH_WG_IFACE"])
+    p.add_argument("--state-file", default=env["SOYO_WATCH_STATE_FILE"])
+    p.add_argument("--webhook-file", default=env["SOYO_WATCH_WEBHOOK_FILE"])
+    p.add_argument("--dry-run", action="store_true", help="디스코드로 보내지 않고 출력만")
+    p.add_argument("--test-message", action="store_true",
+                   help="점검 없이 시험 메시지 한 건만 보낸다(상태 파일은 건드리지 않음)")
+    args = p.parse_args(argv)
+    if args.dry_run and not any(a.startswith("--state-file") for a in (argv if argv is not None else sys.argv[1:])) \
+            and "SOYO_WATCH_STATE_FILE" not in os.environ:
+        # dry-run이 실제 상태(전송 대기 알림 포함)를 건드리지 않게 따로 둔다
+        args.state_file = os.path.join(tempfile.gettempdir(), "soyo-watch-dryrun", "state.json")
+    args.ports = [int(x) for x in str(args.ports).split(",") if x.strip()]
+    if not args.ports or args.threshold < 1:
+        p.error("포트는 하나 이상, threshold는 1 이상이어야 합니다")
+    return args
+
+
+def main(argv=None) -> int:
+    args = parse_args(argv)
+    now = now_kst()
+
+    if args.test_message:
+        hs = wg_last_handshake(args.wg_iface)
+        text = (f"🧪 soyo-watch 시험 메시지 ({fmt_time(now)})\n"
+                f"- 감시 대상 `{args.target}` TCP {', '.join(map(str, args.ports))}, 연속 {args.threshold}회 실패 시 알림\n"
+                f"- WireGuard 마지막 handshake: {describe_handshake(hs, now)}")
+        url = None if args.dry_run else read_webhook(args.webhook_file)
+        if url is None:
+            if not args.dry_run:
+                log(f"웹훅 파일 {args.webhook_file}이(가) 없어 출력만 함")
+            print(text)
+            return 0 if args.dry_run else 1
+        try:
+            send_discord(url, text)
+        except Exception as exc:
+            code = getattr(exc, "code", None)
+            log(f"시험 메시지 전송 실패: {type(exc).__name__}{f' HTTP {code}' if code else ''}")
+            return 1
+        log("시험 메시지를 디스코드로 보냄")
+        return 0
+
+    state = load_state(args.state_file, args.target)
+    ok_ports = probe(args.target, args.ports, args.connect_timeout)
+    step(state, ok_ports, now, args, lambda: wg_last_handshake(args.wg_iface))
+    save_state(args.state_file, state)  # 보내기 전에 먼저 저장: 중간에 죽어도 판정은 남는다
+    flush(state, args)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
