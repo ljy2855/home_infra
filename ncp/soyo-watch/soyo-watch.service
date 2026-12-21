@@ -1,0 +1,30 @@
+[Unit]
+Description=soyo(홈 컨트롤 플레인) 응답 점검, 다운·복구 시 디스코드 알림
+Documentation=https://github.com/ljy2855/home_infra/tree/main/ncp/soyo-watch
+After=network-online.target wg-quick@wg0.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/soyo-watch
+# 대상·기준을 바꾸려면 이 파일에 SOYO_WATCH_TARGET=… 등을 적는다(없어도 된다)
+EnvironmentFile=-/etc/soyo-watch/env
+StateDirectory=soyo-watch
+StateDirectoryMode=0700
+TimeoutStartSec=60
+
+# 웹훅 파일(root 0600)을 읽고 `wg show`를 쓰려고 root로 돌지만, 그 밖에는 막는다
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_NET_ADMIN
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_NETLINK AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native

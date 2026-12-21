@@ -41,6 +41,8 @@ External Internet path (`*.cocopam.dev`):
 
 - **soyo is the single point of failure**: the only control plane, the only MetalLB L2 announcer
   (`L2Advertisement` is pinned to it), and the WireGuard hub.
+  [`ncp/soyo-watch/`](ncp/soyo-watch/) on the NCP node checks it every minute and posts to Discord when it
+  stops answering (and again when it comes back).
 - **k8s-ncp-worker** is tainted `node.home-infra/remote=true:NoSchedule` and labeled
   `node.home-infra/location=ncp`, `topology.kubernetes.io/zone=ncp-kr1`. Only workloads that tolerate the
   taint land there (today: cAdvisor and node-exporter, plus the system DaemonSets). NFS PVCs and
@@ -106,6 +108,7 @@ Cloudflare Tunnel. Every route is a Traefik `IngressRoute` in the `edge` namespa
 | [`sealed/`](sealed/) | SealedSecrets |
 | [`bot-access/`](bot-access/) | Read-only ServiceAccount for the Orca bots on the owner's laptop |
 | [`ncp/`](ncp/) | Terraform for the NCP remote worker |
+| [`ncp/soyo-watch/`](ncp/soyo-watch/) | systemd timer on the NCP worker that alerts Discord when soyo goes down |
 | [`worker-vm/`](worker-vm/) | Vagrant (libvirt) definition of k8s-worker-1 |
 | [`provisioning/`](provisioning/) | OpenStack Terraform (earlier setup) |
 | [`docs/diagrams/`](docs/diagrams/) | Diagram sources (`*.html`) and the exported `*.svg` used above |

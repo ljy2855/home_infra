@@ -1,0 +1,11 @@
+[Unit]
+Description=soyo 응답 점검을 1분마다 실행
+
+[Timer]
+# 부팅 직후 WireGuard가 올라오기 전의 실패로 오탐하지 않게 조금 기다린다
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
