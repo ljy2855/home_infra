@@ -32,6 +32,8 @@ rules:
       - kiwoom-post-market-discord
       - kiwoom-live-journal
       - kiwoom-ops-digest
+      - kiwoom-post-close-autopilot
+      - kiwoom-post-close-discord
     verbs: ["get", "patch"]
   # GET-only proxy to the watcher's status server (/health, /ledger). Its
   # routes are all read-only; "get" does not allow POST through the proxy.
