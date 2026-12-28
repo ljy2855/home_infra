@@ -12,6 +12,10 @@ systemd timer가 1분마다 한 번 실행한다(soyo-watch.timer). 한 번 실�
 상태와 큐는 상태 파일(기본 /var/lib/soyo-watch/state.json)에 두므로, 이 노드가
 재부팅되거나 timer가 다시 시작돼도 같은 다운을 두 번 알리지 않는다.
 
+인증서 만료도 본다(기본 1시간에 한 번). soyo 6443의 serving cert(kube-apiserver; kubeadm
+인증서는 모두 같은 날 만료된다)와 이 노드의 kubelet client cert가 30·14·7·3·1일 남았을 때와
+만료됐을 때 한 번씩 알리고, 알린 뒤 갱신되면 갱신 확인을 한 번 알린다.
+
 soyo는 집 쪽 WireGuard 끝점이기도 해서, 여기서는 soyo 자체가 꺼진 것인지 집
 공유기·인터넷이 끊긴 것인지 구분할 수 없다. 알림 문구도 그 범위로 적는다.
 """
@@ -22,6 +26,7 @@ import argparse
 import json
 import os
 import socket
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -39,6 +44,10 @@ DEFAULTS = {
     "SOYO_WATCH_WG_IFACE": "wg0",
     "SOYO_WATCH_STATE_FILE": "/var/lib/soyo-watch/state.json",
     "SOYO_WATCH_WEBHOOK_FILE": "/etc/soyo-watch/webhook",
+    "SOYO_WATCH_CERT_PORT": "6443",
+    "SOYO_WATCH_CERT_FILES": "/var/lib/kubelet/pki/kubelet-client-current.pem",
+    "SOYO_WATCH_CERT_DAYS": "30,14,7,3,1,0",
+    "SOYO_WATCH_CERT_INTERVAL": "3600",
 }
 
 MARKET_OPEN = (8, 30)   # 자동매매가 도는 평일 시간대(KST)
@@ -150,6 +159,57 @@ def describe_handshake(hs: datetime | None, now: datetime) -> str:
     return f"{fmt_duration((now - hs).total_seconds())} 전 ({fmt_time(hs)})"
 
 
+def parse_enddate(text: str) -> datetime:
+    """`openssl x509 -enddate` 출력(notAfter=Dec 28 12:18:27 2027 GMT)을 UTC 시각으로."""
+    value = text.strip().split("=", 1)[-1]
+    return datetime.fromtimestamp(ssl.cert_time_to_seconds(value), timezone.utc)
+
+
+def _openssl_enddate(args: list[str], data: bytes | None = None) -> datetime:
+    out = subprocess.run(["openssl", "x509", "-noout", "-enddate", *args], input=data,
+                         capture_output=True, timeout=10, check=True).stdout.decode()
+    return parse_enddate(out)
+
+
+def peer_cert_not_after(target: str, port: int, timeout: float) -> datetime:
+    """서버 인증서의 만료 시각. 만료된 인증서도 읽어야 하므로 검증하지 않고 받아만 온다(읽기 전용)."""
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    with socket.create_connection((target, port), timeout=timeout) as sock:
+        with ctx.wrap_socket(sock) as tls:
+            der = tls.getpeercert(binary_form=True)
+    return _openssl_enddate(["-inform", "DER"], der)
+
+
+def file_cert_not_after(path: str) -> datetime:
+    """PEM 파일 첫 인증서의 만료 시각. 같은 파일의 개인 키는 읽지도 출력하지도 않는다."""
+    return _openssl_enddate(["-in", path])
+
+
+def read_certs(args, ok_ports: list[int]) -> dict:
+    """{이름: (종류, 만료 시각 또는 None)}. 읽지 못한 것은 None (알리지 않고 로그만)."""
+    certs = {}
+    if args.cert_port:
+        name = f"kube-apiserver {args.target}:{args.cert_port}"
+        na = None
+        if args.cert_port in ok_ports:
+            try:
+                na = peer_cert_not_after(args.target, args.cert_port, args.connect_timeout)
+            except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                log(f"{name} 인증서를 읽지 못함: {type(exc).__name__}")
+        certs[name] = ("apiserver", na)
+    for path in args.cert_files:
+        na = None
+        if os.path.exists(path):
+            try:
+                na = file_cert_not_after(path)
+            except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                log(f"{path} 인증서를 읽지 못함: {type(exc).__name__}")
+        certs[f"이 노드 kubelet client cert ({path})"] = ("kubelet", na)
+    return certs
+
+
 # --------------------------------------------------------------------------- 문구
 
 
@@ -183,6 +243,57 @@ def recovery_message(target, ok_ports, now, down_since) -> str:
     return "\n".join(lines)
 
 
+CERT_HINTS = {
+    "apiserver": "kubeadm 인증서(apiserver·etcd·admin.conf·controller-manager·scheduler)는 같은 날 만료됩니다. "
+                 "만료되면 CronJob이 멈춥니다. 갱신: soyo에서 백업 → `sudo kubeadm certs renew all` → "
+                 "정적 파드 재시작 → 새 `admin.conf`를 kubeconfig에 배포.",
+    "kubelet": "kubelet 자동 회전이 멈춘 것 같습니다. controller-manager 상태와 `kubectl get csr`을 확인하세요.",
+}
+
+
+def cert_message(name, kind, not_after, now) -> str:
+    left = (not_after - now).total_seconds()
+    if left <= 0:
+        head = f"🚨 **인증서 만료됨 — {name}**"
+        when = f"- 만료: {fmt_time(not_after)} ({fmt_duration(-left)} 지남)"
+    else:
+        head = f"⏰ **인증서 만료 임박 — {name}**"
+        when = f"- 만료: {fmt_time(not_after)} (남은 시간 {fmt_duration(left)})"
+    return "\n".join([head, when, f"- {CERT_HINTS.get(kind, '')}"])
+
+
+def cert_renewed_message(name, old, new) -> str:
+    return "\n".join([f"✅ **인증서 갱신 확인 — {name}**",
+                      f"- 만료: {fmt_time(old)} → {fmt_time(new)}"])
+
+
+def cert_step(state: dict, certs: dict, now: datetime, days: list[int]) -> None:
+    """인증서 만료 시각을 상태에 반영한다. 기준일마다 한 번, 갱신되면 (알렸던 경우만) 한 번 큐에 넣는다."""
+    known = state.setdefault("certs", {})
+    for name, (kind, not_after) in certs.items():
+        if not_after is None:
+            continue
+        rec = known.get(name)
+        if rec is None or rec["not_after"] != not_after.isoformat():
+            if rec and rec["alerted"]:
+                enqueue(state, "cert-renewed",
+                        cert_renewed_message(name, datetime.fromisoformat(rec["not_after"]), not_after), now)
+                log(f"인증서 갱신 확인: {name}")
+            rec = {"not_after": not_after.isoformat(), "alerted": []}
+        left_days = (not_after - now).total_seconds() / 86400
+        crossed = [d for d in days if left_days <= d]
+        if crossed and min(crossed) not in rec["alerted"]:
+            enqueue(state, "cert", cert_message(name, kind, not_after, now), now)
+            log(f"인증서 알림: {name} 남은 {left_days:.1f}일 (기준 {min(crossed)}일)")
+        rec["alerted"] = sorted(set(rec["alerted"]) | set(crossed), reverse=True)
+        known[name] = rec
+
+
+def cert_check_due(state: dict, now: datetime, interval: float) -> bool:
+    last = state.get("cert_checked_at")
+    return last is None or (now - datetime.fromisoformat(last)).total_seconds() >= interval
+
+
 # --------------------------------------------------------------------------- 상태
 
 
@@ -195,6 +306,8 @@ def fresh_state(target: str) -> dict:
         "down_since": None,
         "last_ok_at": None,
         "pending": [],
+        "certs": {},
+        "cert_checked_at": None,
     }
 
 
@@ -335,6 +448,13 @@ def parse_args(argv=None):
     p.add_argument("--wg-iface", default=env["SOYO_WATCH_WG_IFACE"])
     p.add_argument("--state-file", default=env["SOYO_WATCH_STATE_FILE"])
     p.add_argument("--webhook-file", default=env["SOYO_WATCH_WEBHOOK_FILE"])
+    p.add_argument("--cert-port", type=int, default=int(env["SOYO_WATCH_CERT_PORT"]),
+                   help="serving cert 만료를 볼 포트 (0이면 끔)")
+    p.add_argument("--cert-files", default=env["SOYO_WATCH_CERT_FILES"],
+                   help="만료를 볼 이 노드의 PEM 파일, 쉼표로 구분 (빈 값이면 끔)")
+    p.add_argument("--cert-days", default=env["SOYO_WATCH_CERT_DAYS"], help="며칠 남았을 때 알릴지, 쉼표로 구분 (0 = 만료)")
+    p.add_argument("--cert-interval", type=float, default=float(env["SOYO_WATCH_CERT_INTERVAL"]),
+                   help="인증서 점검 간격(초)")
     p.add_argument("--dry-run", action="store_true", help="디스코드로 보내지 않고 출력만")
     p.add_argument("--test-message", action="store_true",
                    help="점검 없이 시험 메시지 한 건만 보낸다(상태 파일은 건드리지 않음)")
@@ -344,6 +464,8 @@ def parse_args(argv=None):
         # dry-run이 실제 상태(전송 대기 알림 포함)를 건드리지 않게 따로 둔다
         args.state_file = os.path.join(tempfile.gettempdir(), "soyo-watch-dryrun", "state.json")
     args.ports = [int(x) for x in str(args.ports).split(",") if x.strip()]
+    args.cert_files = [x.strip() for x in str(args.cert_files).split(",") if x.strip()]
+    args.cert_days = sorted({int(x) for x in str(args.cert_days).split(",") if x.strip()}, reverse=True)
     if not args.ports or args.threshold < 1:
         p.error("포트는 하나 이상, threshold는 1 이상이어야 합니다")
     return args
@@ -376,6 +498,9 @@ def main(argv=None) -> int:
     state = load_state(args.state_file, args.target)
     ok_ports = probe(args.target, args.ports, args.connect_timeout)
     step(state, ok_ports, now, args, lambda: wg_last_handshake(args.wg_iface))
+    if cert_check_due(state, now, args.cert_interval):
+        cert_step(state, read_certs(args, ok_ports), now, args.cert_days)
+        state["cert_checked_at"] = now.isoformat()
     save_state(args.state_file, state)  # 보내기 전에 먼저 저장: 중간에 죽어도 판정은 남는다
     flush(state, args)
     return 0

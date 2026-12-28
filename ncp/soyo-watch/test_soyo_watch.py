@@ -3,6 +3,8 @@
 import importlib.machinery
 import importlib.util
 import os
+import shutil
+import subprocess
 import tempfile
 import unittest
 from datetime import datetime, timedelta
@@ -163,6 +165,107 @@ class TimeHelpersTest(unittest.TestCase):
         self.assertEqual(sw.fmt_duration(42), "42초")
         self.assertEqual(sw.fmt_duration(3 * 3600 + 49 * 60), "3시간 49분")
         self.assertEqual(sw.fmt_duration(86400 + 60), "1일 1분")
+
+
+class CertTest(unittest.TestCase):
+    """인증서 만료 알림: 기준일마다 한 번, 갱신되면 한 번, 1시간 간격."""
+
+    NAME = "kube-apiserver 172.16.1.250:6443"
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.h = Harness(self._tmp.name)
+        self.not_after = at("2027-12-28T21:18:27")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def run_cert(self, when, not_after=None, up=True):
+        """main()처럼 step → (때가 되면) 인증서 점검 → save → flush. 읽은 횟수를 센다."""
+        h, now = self.h, at(when)
+        na = self.not_after if not_after is None else not_after
+        state = sw.load_state(h.state_file, h.args.target)
+        ok = [6443, 22] if up else []
+        sw.step(state, ok, now, h.args, lambda: None)
+        if sw.cert_check_due(state, now, h.args.cert_interval):
+            self.reads = getattr(self, "reads", 0) + 1
+            with mock.patch.object(sw, "peer_cert_not_after", return_value=na), \
+                    mock.patch.object(sw.os.path, "exists", return_value=False):
+                sw.cert_step(state, sw.read_certs(h.args, ok), now, h.args.cert_days)
+            state["cert_checked_at"] = now.isoformat()
+        sw.save_state(h.state_file, state)
+        with mock.patch.object(sw, "send_discord", h._send):
+            sw.flush(state, h.args)
+        return state
+
+    def test_each_threshold_once(self):
+        h = self.h
+        self.run_cert("2027-11-01T00:00:00")          # 57일 남음
+        self.assertEqual(h.sent, [])
+        self.run_cert("2027-11-29T00:00:00")          # 29일 → 30일 기준
+        self.assertEqual(len(h.sent), 1)
+        self.assertIn("인증서 만료 임박", h.sent[0])
+        self.assertIn("2027-12-28 21:18:27 KST", h.sent[0])
+        self.assertIn("kubeadm certs renew all", h.sent[0])
+        self.run_cert("2027-11-30T00:00:00")
+        self.assertEqual(len(h.sent), 1, "같은 기준은 다시 알리지 않는다")
+        self.run_cert("2027-12-24T00:00:00")          # 4.9일 → 7일 기준 한 건(14일은 건너뜀)
+        self.assertEqual(len(h.sent), 2)
+        self.run_cert("2027-12-29T00:00:00")          # 만료
+        self.assertEqual(len(h.sent), 3)
+        self.assertIn("인증서 만료됨", h.sent[2])
+
+    def test_first_check_late_sends_one(self):
+        self.run_cert("2027-12-27T00:00:00")          # 처음 본 게 1.9일 전
+        self.assertEqual(len(self.h.sent), 1)
+        state = sw.load_state(self.h.state_file, self.h.args.target)
+        self.assertEqual(state["certs"][self.NAME]["alerted"], [30, 14, 7, 3])
+
+    def test_renewal_after_alert_is_announced(self):
+        h = self.h
+        self.run_cert("2027-12-20T00:00:00")
+        self.assertEqual(len(h.sent), 1)
+        renewed = at("2028-12-20T00:00:00")
+        self.run_cert("2027-12-20T02:00:00", not_after=renewed)
+        self.assertEqual(len(h.sent), 2)
+        self.assertIn("인증서 갱신 확인", h.sent[1])
+        self.run_cert("2027-12-20T04:00:00", not_after=renewed)
+        self.assertEqual(len(h.sent), 2)
+
+    def test_quiet_rotation_without_prior_alert(self):
+        self.run_cert("2027-06-01T00:00:00")
+        self.run_cert("2027-06-01T02:00:00", not_after=at("2028-06-01T00:00:00"))
+        self.assertEqual(self.h.sent, [])
+
+    def test_checked_hourly_not_every_minute(self):
+        for minute in range(0, 60, 5):
+            self.run_cert(f"2027-06-01T10:{minute:02d}:00")
+        self.assertEqual(self.reads, 1)
+        self.run_cert("2027-06-01T11:00:00")
+        self.assertEqual(self.reads, 2)
+
+    def test_apiserver_skipped_when_port_down(self):
+        with mock.patch.object(sw, "peer_cert_not_after") as peer:
+            certs = sw.read_certs(self.h.args, [22])
+        peer.assert_not_called()
+        self.assertEqual(certs[self.NAME], ("apiserver", None))
+
+    def test_parse_enddate(self):
+        self.assertEqual(sw.parse_enddate("notAfter=Jan  3 05:38:45 2027 GMT\n").isoformat(),
+                         "2027-01-03T05:38:45+00:00")
+
+    @unittest.skipUnless(shutil.which("openssl"), "openssl 없음")
+    def test_file_cert_with_key_in_same_file(self):
+        # kubelet-client-current.pem처럼 인증서와 키가 한 파일에 있어도 만료만 읽는다
+        d = self._tmp.name
+        key, crt = os.path.join(d, "k.pem"), os.path.join(d, "c.pem")
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "3",
+                        "-subj", "/CN=t", "-keyout", key, "-out", crt], check=True, capture_output=True)
+        both = os.path.join(d, "both.pem")
+        with open(both, "w") as f:
+            f.write(open(crt).read() + open(key).read())
+        left = (sw.file_cert_not_after(both) - datetime.now(sw.timezone.utc)).total_seconds() / 86400
+        self.assertAlmostEqual(left, 3, delta=0.01)
 
 
 if __name__ == "__main__":
