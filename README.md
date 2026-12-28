@@ -42,7 +42,9 @@ External Internet path (`*.cocopam.dev`):
 - **soyo is the single point of failure**: the only control plane, the only MetalLB L2 announcer
   (`L2Advertisement` is pinned to it), and the WireGuard hub.
   [`ncp/soyo-watch/`](ncp/soyo-watch/) on the NCP node checks it every minute and posts to Discord when it
-  stops answering (and again when it comes back).
+  stops answering (and again when it comes back). It also warns 30/14/7/3/1 days before the kubeadm
+  certificates (read from the 6443 serving cert) and its own kubelet client cert expire. kubeadm leaf certs
+  last one year; renew with `kubeadm certs renew all` or any `kubeadm upgrade apply`.
 - **k8s-ncp-worker** is tainted `node.home-infra/remote=true:NoSchedule` and labeled
   `node.home-infra/location=ncp`, `topology.kubernetes.io/zone=ncp-kr1`. Only workloads that tolerate the
   taint land there (today: cAdvisor and node-exporter, plus the system DaemonSets). NFS PVCs and
@@ -108,7 +110,7 @@ Cloudflare Tunnel. Every route is a Traefik `IngressRoute` in the `edge` namespa
 | [`sealed/`](sealed/) | SealedSecrets |
 | [`bot-access/`](bot-access/) | Read-only ServiceAccount for the Orca bots on the owner's laptop |
 | [`ncp/`](ncp/) | Terraform for the NCP remote worker |
-| [`ncp/soyo-watch/`](ncp/soyo-watch/) | systemd timer on the NCP worker that alerts Discord when soyo goes down |
+| [`ncp/soyo-watch/`](ncp/soyo-watch/) | systemd timer on the NCP worker that alerts Discord when soyo goes down or a kubeadm/kubelet cert nears expiry |
 | [`worker-vm/`](worker-vm/) | Vagrant (libvirt) definition of k8s-worker-1 |
 | [`provisioning/`](provisioning/) | OpenStack Terraform (earlier setup) |
 | [`docs/diagrams/`](docs/diagrams/) | Diagram sources (`*.html`) and the exported `*.svg` used above |
