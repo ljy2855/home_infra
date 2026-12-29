@@ -28,7 +28,7 @@ that a fork pull request can ask for a self-hosted runner. So:
   this repository, or not triggered by an allowed actor, before its first step.
 - **Kubernetes identity** (`agent-trader-rbac.yaml`): ServiceAccount
   `arc-runners/agent-trader-deploy` may `get/patch` the two trading Deployments
-  and seven CronJobs in `tools` by name, watch their rollout, and `GET` the
+  and nine CronJobs in `tools` by name, watch their rollout, and `GET` the
   watcher's read-only status API through the API-server proxy. No secrets, no
   pods, no exec, nothing in other namespaces.
 - **Admission** (`agent-trader-image-only-policy.yaml`): for that
